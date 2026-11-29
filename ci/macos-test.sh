@@ -7,7 +7,7 @@
 #         config and screenshot the CRT render.
 #
 # MACOS_TEST_TIERS=1 runs Tier 1 only (the pre-commit hook); the pre-push hook
-# runs both tiers in a clean VM through macvm-gate (see ci/README.md).
+# runs both tiers in a clean VM through macfactory-gate (see ci/README.md).
 #
 # Exit non-zero if any check FAILs. UNVERIFIABLE is distinct and does not fail.
 set -uo pipefail
