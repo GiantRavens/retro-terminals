@@ -20,6 +20,8 @@ File format — an optional header of `#:` directives, then the art verbatim:
     #: frame 804040              color for box-drawing frame glyphs
     #: paint FFD24A ●            paint these glyphs this color (first match wins)
     #: line 4 E02020             paint entire art line 4 (1-based) — for stripes
+    #: title Apple ][            name on the one-line plate used when the art
+                                 doesn't fit the window (default: machine name)
     (first line NOT starting with "#:" begins the art)
 
 Painting is glyph-based, so if you redraw the shape the colors follow the
@@ -31,8 +33,17 @@ that's also how hand-colored .ans files behave.
     tools/retro-banner hal            # render HAL in color
     tools/retro-banner --list
     tools/retro-banner hal --no-color # shape only, to check alignment
+
+Height: art taller than the window scrolls its own top off before anyone sees
+it. When printing straight to a terminal, the renderer measures the window and
+falls back, in order, to `<machine>.small.txt` (a compact plate you draw) and
+then a one-line title plate in the banner's own colors. RETRO_BANNER_ROWS=<n>
+overrides the measured height; 0 always draws the full art. Output captured by
+another program (a pipe, the theme show, the gallery page) always gets the full
+art, because the caller owns its own layout.
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,6 +111,8 @@ def parse(path):
             spec["rules"].append((set(parts[2].replace(" ", "")), parts[1]))
         elif kind == "line" and len(parts) >= 3:
             spec["lines"][int(parts[1])] = parts[2]
+        elif kind == "title" and len(parts) >= 2:
+            spec["title"] = ln[2:].strip()[len("title"):].strip()
     else:
         i += 1  # header-only file: no art lines
     if not seen_header:
@@ -134,11 +147,61 @@ def paint(line, lineno, spec, color):
     return "".join(out)
 
 
-def render(name, color=True):
+def window_rows():
+    """Rows available to draw in, or None for no limit (output is captured)."""
+    env = os.environ.get("RETRO_BANNER_ROWS", "").strip()
+    if env.isdigit():
+        return int(env) or None
+    if not sys.stdout.isatty():
+        return None
+    try:
+        return os.get_terminal_size(sys.stdout.fileno()).lines
+    except OSError:
+        return None
+
+
+def height(spec, art, color=True):
+    """Rows render() prints for this art: blank, [band], art, [band], blank.
+    The band rows are drawn only in color, so they count only in color."""
+    if spec is None:
+        return len(art) + 2
+    return len(art) + 2 + (2 if color and spec["bg"] else 0)
+
+
+def machine_title(key):
+    """Display name from the generated palette file, else the key itself."""
+    palettes = os.path.join(HERE, os.pardir, "retro-palettes.zsh")
+    try:
+        with open(palettes, encoding="utf-8") as f:
+            m = re.search(rf"_RETRO_NAME\[{re.escape(key)}\]='([^']*)'", f.read())
+    except OSError:
+        m = None
+    return m.group(1) if m else key.upper()
+
+
+def fit(name, spec, art, rows, color=True):
+    """Pick what to draw so the plate fits in rows - 1 (the prompt's line)."""
+    if rows is None or height(spec, art, color) <= rows - 1:
+        return spec, art
+    small = find_banner(name + ".small")
+    if small:
+        sspec, sart = parse(small)
+        if height(sspec, sart, color) <= rows - 1:
+            return sspec, sart
+    key = ALIASES.get(name.lower(), name.lower())
+    title = (spec or {}).get("title") or machine_title(key)
+    tspec = {"bg": None, "base": None, "frame": None, "rules": [], "lines": {}}
+    if spec:
+        tspec.update(bg=spec["bg"], base=spec["base"])
+    return tspec, [f"  {title}  "]
+
+
+def render(name, color=True, rows=None):
+    """Draw the banner. rows=None measures the window (see module docstring)."""
     path = find_banner(name)
     if not path:
         sys.exit(f"unknown machine '{name}'. try: retro-banner --list")
-    spec, art = parse(path)
+    spec, art = fit(name, *parse(path), rows if rows is not None else window_rows(), color)
     if spec is None:  # headerless file (e.g. hand-colored .ans): verbatim
         print("\n" + "\n".join(art).rstrip("\n") + "\n")
         return
@@ -159,7 +222,8 @@ def render(name, color=True):
 def list_banners():
     shipped = sorted(
         f[:-4] for f in os.listdir(REPO_BANNERS)
-        if f.endswith(".txt") and os.path.isfile(os.path.join(REPO_BANNERS, f))
+        if f.endswith(".txt") and not f.endswith(".small.txt")
+        and os.path.isfile(os.path.join(REPO_BANNERS, f))
     ) if os.path.isdir(REPO_BANNERS) else []
     print("shipped banners:", ", ".join(shipped))
     print(f"your overrides win: {USER_BANNERS}/<machine>[.txt|.ans]")

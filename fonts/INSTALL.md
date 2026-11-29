@@ -10,15 +10,32 @@ themselves are **not** committed to this repo — run `./fonts/install-fonts.sh`
 | C64 Pro Mono | Commodore 64 | [style64.org](https://style64.org/c64-truetype) | free (personal) |
 | Print Char 21 | Apple II | [kreativekorp.com](https://www.kreativekorp.com/software/fonts/apple2/) | free |
 | Bedstead | BBC Micro Mode 7 | [bjh21.me.uk/bedstead](https://bjh21.me.uk/bedstead/) | public domain |
-| Terminus (TTF) | Linux Console | `brew install --cask font-terminus` | OFL |
-| IBM 3270 | MS-DOS, WOPR, Dieselpunk | `brew install --cask font-3270` | OFL |
-| Departure Mono | Amiga, ZX*, Atari*, Cyberpunk, Outrun, Vaporwave | `brew install --cask font-departure-mono` | OFL |
-| Symbols Nerd Font Mono | all (non-ASCII fallback: nvim devicons, Neo-tree, any TUI icons) | `brew install --cask font-symbols-only-nerd-font` | MIT |
+| Terminus (TTF) | Linux Console | `brew install --cask font-terminus` † | OFL |
+| IBM 3270 | MS-DOS, WOPR, Dieselpunk | `brew install --cask font-3270` † | OFL |
+| Departure Mono | Amiga, ZX*, Atari*, Cyberpunk, Outrun, Vaporwave | `brew install --cask font-departure-mono` † | OFL |
+| Martian Mono | Rocinante, MCRN | `brew install --cask font-martian-mono` † | OFL |
+| Symbols Nerd Font Mono | all (non-ASCII fallback: nvim devicons, Neo-tree, any TUI icons) | `brew install --cask font-symbols-only-nerd-font` † | MIT |
 | Convair Mono | Convair Blueprint, Convair Whiteprint | [GiantRavens/convair-mono](https://github.com/GiantRavens/convair-mono) — *built*, not fetched from a foundry | OFL |
+| Radiant Prime Mono | Empire, Prime Radiant | private local repo (`code/radiant-prime-mono`); no public download yet | OFL |
 | Courier / Menlo | Paper, Sun, IRIX, NeXT, OpenStep, Plan 9, Steampunk, Atompunk, Seegson, Wallace | macOS system | — |
+
+† Without Homebrew, the installer downloads the same file the cask uses, from
+the cask's pinned URL, and refuses it unless its SHA-256 matches.
 
 \* ZX Spectrum and Atari fall back to Departure Mono — their authentic fonts
 aren't freely hosted. The palette carries the identity.
+
+**How the installer works.** `fonts/manifest.json` lists every face the
+profiles name and where to get it; a test fails if a profile names a face that
+isn't listed. `./fonts/install-fonts.sh` (which runs `fonts/install-fonts.py`)
+prints a plan first: for each source, whether its fonts are already
+registered and how it will get the rest (Homebrew, a download, a local
+checkout). It then installs, and checks every face the way iTerm2 looks fonts
+up. Nothing is skipped silently: a system font macOS doesn't register (Courier
+on macOS 26) or a private font that isn't on this Mac is reported as a warning
+with the profiles it affects. Downloads time out after 30 s and retry three
+times; `--json` logs each one with its size, time and checksum.
+`--dry-run` shows the plan without changing anything.
 
 Font family names must match exactly in `build_profiles.py` (e.g. `Terminus (TTF)`,
 `Glass TTY VT220`), or iTerm2 silently substitutes a default. The symbols

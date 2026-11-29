@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""retro-verify-iterm - ask iTerm2 itself whether it loaded every retro-terminals profile.
+
+The install's other checks read files. This one asks iTerm2. iTerm2 keeps its
+own copy of each dynamic profile it accepted in its settings, flagged "Is
+Dynamic Profile", so the default check needs no permission prompt at all:
+
+  loaded   start iTerm2 if needed (open -g, no Apple events), wait for it to
+           pick up DynamicProfiles, then confirm every profile in our four
+           files is in its settings. If this script started iTerm2, it quits
+           it again. Proven on a clean macOS 27.2 VM (tools/macvm).
+  window   --window NAME also asks iTerm2 (AppleScript) to open a window with
+           that profile, reads back the session's profile, and closes it.
+           macOS asks once, on a real Mac, for Automation permission; a
+           headless VM cannot answer, so this is off by default.
+
+    tools/retro-verify-iterm                 # all profiles loaded
+    tools/retro-verify-iterm --window "HAL 9000"
+    tools/retro-verify-iterm --json
+
+Exit 0 verified, 1 iTerm2 answered but something is missing or wrong, 2 could
+not ask (no iTerm2, no answer, or macOS blocked the Apple event).
+"""
+import json
+import plistlib
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DYNAMIC = Path.home() / "Library/Application Support/iTerm2/DynamicProfiles"
+OURS = ("retro-terminals.json", "fictional-terminals.json",
+        "aesthetic-terminals.json", "corpo-terminals.json")
+BUNDLE = "com.googlecode.iterm2"
+
+
+def iterm_running():
+    return subprocess.run(["pgrep", "-x", "iTerm2"], capture_output=True).returncode == 0
+
+
+def loaded_profiles():
+    r = subprocess.run(["defaults", "export", BUNDLE, "-"], capture_output=True)
+    if r.returncode != 0:
+        return {}
+    return {b.get("Guid"): b for b in plistlib.loads(r.stdout).get("New Bookmarks", [])
+            if b.get("Is Dynamic Profile")}
+
+
+def check_loaded(wait=30):
+    """-> (code, result dict)."""
+    expected = {}
+    for name in OURS:
+        f = DYNAMIC / name
+        if f.is_file():
+            for p in json.loads(f.read_text())["Profiles"]:
+                expected[p["Guid"]] = p
+    if not expected:
+        return 1, dict(status="no-profiles", detail=f"none of our files are in {DYNAMIC}")
+    if subprocess.run(["open", "-Ra", "iTerm"], capture_output=True).returncode != 0:
+        return 2, dict(status="no-iterm", detail="iTerm2 is not installed")
+    started = not iterm_running()
+    t0 = time.monotonic()
+    if started:
+        subprocess.run(["open", "-g", "-b", BUNDLE], capture_output=True)
+    # Match on GUID AND content: iTerm2's settings keep copies from earlier
+    # loads, so a GUID alone would pass before iTerm2 has read the current
+    # files. Name and font must match what is on disk now.
+    def current(g, have):
+        b = have.get(g)
+        return b is not None and all(b.get(k) == expected[g].get(k)
+                                     for k in ("Name", "Normal Font", "Non Ascii Font"))
+    missing = list(expected)
+    while time.monotonic() - t0 < wait:
+        have = loaded_profiles()
+        missing = [g for g in expected if not current(g, have)]
+        if not missing:
+            break
+        time.sleep(1)
+    elapsed = round(time.monotonic() - t0, 1)
+    if started:
+        subprocess.run(["killall", "-TERM", "iTerm2"], capture_output=True)
+    res = dict(expected=len(expected), loaded=len(expected) - len(missing),
+               missing=sorted(expected[g]["Name"] for g in missing), started_iterm=started,
+               elapsed_s=elapsed)
+    if missing:
+        return 1, dict(status="missing", **res)
+    return 0, dict(status="verified", **res)
+
+SCRIPT = r'''
+on run argv
+  set want to item 1 of argv
+  set wasRunning to application id "com.googlecode.iterm2" is running
+  tell application id "com.googlecode.iterm2"
+    set w to (create window with profile want)
+    delay 1
+    set got to profile name of current session of w
+    close w
+  end tell
+  if not wasRunning then
+    delay 1
+    tell application id "com.googlecode.iterm2" to quit
+  end if
+  return got & "|" & (wasRunning as text)
+end run
+'''
+
+
+def check_window(want):
+    t0 = time.monotonic()
+    try:
+        r = subprocess.run(["osascript", "-e", SCRIPT, want], capture_output=True, text=True,
+                           timeout=45)
+    except subprocess.TimeoutExpired:
+        r = None
+    elapsed = round(time.monotonic() - t0, 1)
+    err = r.stderr.strip() if r else ""
+    if r is None:
+        return 2, dict(status="no-answer", want=want, elapsed_s=elapsed,
+                       detail="iTerm2 did not answer in 45 s; a dialog is waiting for a click "
+                              "(on a VM: the Automation prompt, which cannot be answered headless)")
+    if r.returncode == 0:
+        got, was_running = r.stdout.strip().split("|")
+        return (0 if got == want else 1), dict(
+            status="verified" if got == want else "wrong-profile", want=want, got=got,
+            iterm_was_running=was_running == "true", elapsed_s=elapsed)
+    if "-1743" in err or "Not authorized" in err:
+        return 2, dict(status="blocked", want=want, elapsed_s=elapsed, error=err,
+                       detail="allow Automation in System Settings > Privacy & Security")
+    return 1, dict(status="profile-missing" if "profile" in err.lower() else "error",
+                   want=want, error=err, elapsed_s=elapsed)
+
+
+def main():
+    args = sys.argv[1:]
+    as_json = "--json" in args
+    code, res = check_loaded()
+    out = [("loaded", code, res)]
+    if "--window" in args and code == 0:
+        i = args.index("--window")
+        want = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith("--") else "HAL 9000"
+        wcode, wres = check_window(want)
+        out.append(("window", wcode, wres))
+        code = max(code, wcode)
+    for kind, c, r in out:
+        if as_json:
+            print(json.dumps(dict(event=f"verify.{kind}", **r)))
+        elif kind == "loaded":
+            print(f"iTerm2 profiles: {r['status']}"
+                  + (f" ({r['loaded']} of {r['expected']} loaded in {r['elapsed_s']}s)"
+                     if "expected" in r else "")
+                  + (f"; missing: {', '.join(r['missing'])}" if r.get("missing") else "")
+                  + (f": {r['detail']}" if r.get("detail") else ""))
+        else:
+            print(f"window check: {r['status']} ({r['want']}"
+                  + (f" -> {r['got']}" if "got" in r else "") + f", {r['elapsed_s']}s)"
+                  + (f": {r.get('detail') or r.get('error')}" if c else ""))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

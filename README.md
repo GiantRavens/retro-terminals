@@ -1,7 +1,8 @@
 # Retro Terminals
 
 **47 retro terminal recreations for iTerm2, Ghostty & nvim.** Real machines
-and imagined ones with optional CRT effect in Ghostty, custom fonts, and logo to ascii conversion tools to built your own variations. 
+and imagined ones with optional CRT effect in Ghostty, custom fonts, and
+logo-to-ASCII conversion tools to build your own variations.
 
 **Test-drive the palettes in the
 [Ghostty Studio](https://giantravens.github.io/retro-terminals/ghostty-studio.html)
@@ -29,16 +30,46 @@ Palette swatches, fonts, and which machines boot with logo art:
 ## Quick start
 
 ```bash
+tools/retro-preflight        # optional: check this Mac first; changes nothing
 ./install.sh                 # iTerm2: fetch fonts + build all 47 profiles (hot-loads live)
 python3 build_ghostty.py     # Ghostty: themes, configs, and the real CRT shader
 tools/retro-demo             # tour them as real terminal windows
 tools/retro-random           # or just wear one at random
 tools/retro-default          # make a random one the DEFAULT profile (⌘N)
-tools/retro-default --install-login   # ...and re-roll at every login
+tools/retro-default --install-login --terminal ghostty  # optional Ghostty login roll
 ```
 
 Then in iTerm2 press **⌘O** and filter by pack (`retro` / `sci-fi` /
 `aesthetic` / `corpo`).
+
+## Choose your iTerm2 default visually
+
+**Retro Theme Show** cycles through installed profiles in a real preview window:
+colored splash art, font name and size, regular/bold/italic samples, and all
+16 labeled ANSI color chips. It runs at iTerm2 startup or from
+**Scripts > Retro Theme Show**.
+
+After installing profiles, enable iTerm2's Python API under
+**Settings > General > Magic** and install its Python scripting runtime, then:
+
+```sh
+python3 integration/iterm2/install-themeshow.py
+```
+
+Restart iTerm2 once to refresh the Scripts menu. **Left/right** browses and
+pauses, **Space** toggles playback, **up/down** scrolls splash art, and **Enter**
+saves the displayed profile as the default and opens a shell. **q/Escape**
+cancels without changing the default. Updates redraw only when needed and
+handle window resizing.
+
+The installer replaces random startup with the show and prevents this
+checkout's existing login randomizer from overwriting the iTerm2 selection.
+See the [profile-show guide](GUIDE.md#iterm2-profile-show) for backups, rollback,
+custom banners, font-style behavior, and troubleshooting.
+
+iTerm2 titles now show **profile and session**, with the shared tmux integration
+supplying `tmux - SESSION`. See [window titles](GUIDE.md#window-titles) for the
+existing-profile migration and remote tmux setup.
 
 ## Go deeper
 

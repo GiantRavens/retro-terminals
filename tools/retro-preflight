@@ -1,0 +1,541 @@
+#!/usr/bin/env python3
+"""retro-preflight - read-only check of this Mac before installing retro-terminals.
+
+Runs in well under a second and changes nothing. It reports what an install
+would do and what would go wrong, so the installer (pin #16) can act on a
+manifest instead of discovering problems halfway through:
+
+  host        macOS version, architecture, Python
+  apps        iTerm2 and Ghostty present, their versions, iTerm2's Python API
+  tools       Homebrew, curl, unzip, git
+  plan        the profiles a build would write: count, unique GUIDs and names
+  dynamic     every file in iTerm2's DynamicProfiles folder. iTerm2 loads all
+              of them whatever the extension, so a stray backup with our
+              GUIDs breaks loading (the 2026-11-28 incident, 47 errors)
+  static      GUID and name clashes with profiles saved in iTerm2's settings
+  fonts       every face the profiles name, checked the way iTerm2 resolves
+              it (NSFont by PostScript name), against fonts/manifest.json;
+              plus your ~/.config/retro-terminals/fonts.local overrides
+  writable    each folder an install writes to
+  shell       whether retro-prompts.zsh is wired in, commands on PATH,
+              anything already in iTerm2's AutoLaunch
+
+    tools/retro-preflight            # readable report
+    tools/retro-preflight --json     # one JSON event per line, for tools
+    tools/retro-preflight --staged DIR [--json]
+                                     # gate a staged build before install.sh
+                                     # moves it into iTerm2's live folder
+
+--staged checks a build made with `build_profiles.py --dest DIR`: exactly the
+four expected files, each readable, the expected profile count and GUIDs, no
+duplicates, and no clash with any other file in the live DynamicProfiles
+folder. It also refuses a staging folder inside DynamicProfiles, where iTerm2
+would load the staged copies alongside the live ones.
+
+Status per check: ok, info (expected; the installer handles it), warn (the
+install works but something is degraded, such as a font substitution), fail
+(blocking: the install would produce errors). Exit 1 if anything fails.
+"""
+import contextlib
+import copy
+import io
+import json
+import os
+import platform
+import plistlib
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+START = time.monotonic()
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+sys.path.insert(0, str(REPO))
+# Check the SHIPPED spec; this Mac's fonts.local overrides are checked on their
+# own below, so a local font can't hide a gap a new user would hit.
+os.environ["RETRO_NO_LOCAL_FONTS"] = "1"
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+    import build_profiles as bp
+sys.path.insert(0, str(REPO / "fonts"))
+import registry  # noqa: E402  (fonts/registry.py)
+
+HOME = Path.home()
+ITERM = HOME / "Library/Application Support/iTerm2"
+DYNAMIC = ITERM / "DynamicProfiles"
+BACKUPS = HOME / "Library/Application Support/retro-terminals/backups"
+GROUPS = {"retro-terminals.json": bp.PROFILES, "fictional-terminals.json": bp.FICTION,
+          "aesthetic-terminals.json": bp.AESTHETIC, "corpo-terminals.json": bp.CORPO}
+MANIFEST = REPO / "fonts" / "manifest.json"
+
+
+class Report:
+    def __init__(self):
+        self.checks = []
+
+    def add(self, area, name, status, detail, fix=None, **data):
+        self.checks.append(dict(area=area, check=name, status=status,
+                                detail=detail, fix=fix, **data))
+
+
+def planned():
+    """The files and profiles build_profiles.py would write, as it writes them.
+    Call before local_overrides() for the shipped spec, after for this Mac's."""
+    out = {}
+    for fname, group in GROUPS.items():
+        profiles = copy.deepcopy(group)
+        for p in profiles:
+            p["Title Components"] = 64      # build_profiles.main() default
+        out[fname] = profiles
+    return out
+
+
+def local_overrides():
+    """Apply this Mac's fonts.local to the spec, as a build here would."""
+    os.environ.pop("RETRO_NO_LOCAL_FONTS", None)
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        bp.apply_local_fonts()
+
+
+def app_version(names):
+    for base in (Path("/Applications"), HOME / "Applications"):
+        for name in names:
+            info = base / name / "Contents/Info.plist"
+            if info.is_file():
+                with open(info, "rb") as f:
+                    return str(base / name), plistlib.load(f).get("CFBundleShortVersionString")
+    return None, None
+
+
+def load_profile_file(path):
+    """-> (guids, names) or raises. iTerm2 accepts JSON or a property list."""
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = plistlib.loads(raw)
+    profiles = data.get("Profiles", []) if isinstance(data, dict) else []
+    return [p.get("Guid") for p in profiles], [p.get("Name") for p in profiles]
+
+
+def resolve_fonts(names):
+    """-> {name: resolved PostScript name or None}, or None if unknowable.
+    Shared with fonts/install-fonts.py so both check fonts the same way."""
+    return registry.resolve(names)
+
+
+def font_file_present(name):
+    """A face can ship as a file yet not be registered (macOS 26 Courier)."""
+    stem = name.lower().replace(" ", "").replace("-regular", "")
+    for d in ("/System/Library/Fonts", "/System/Library/Fonts/Supplemental",
+              "/Library/Fonts", str(HOME / "Library/Fonts")):
+        with contextlib.suppress(OSError):
+            for f in os.listdir(d):
+                if f.lower().replace(" ", "").split(".")[0] == stem:
+                    return os.path.join(d, f)
+    return None
+
+
+def writable(path):
+    """Nearest existing ancestor must be writable for the install to create it."""
+    p = Path(path)
+    while not p.exists():
+        p = p.parent
+    return os.access(p, os.W_OK), p
+
+
+# ---------------------------------------------------------------- the checks
+
+def check_host(r):
+    mac = platform.mac_ver()[0]
+    r.add("host", "os", "ok" if mac else "info",
+          f"macOS {mac}" if mac else f"{platform.system()}: iTerm2 checks skipped",
+          arch=platform.machine())
+    py = sys.version_info
+    r.add("host", "python", "ok" if py >= (3, 9) else "fail",
+          f"Python {py.major}.{py.minor}.{py.micro} at {sys.executable}",
+          fix=None if py >= (3, 9) else "install Python 3.9 or newer")
+
+
+def check_apps(r):
+    path, ver = app_version(["iTerm.app"])
+    gpath, gver = app_version(["Ghostty.app"])
+    r.add("apps", "iterm2", "ok" if path else "warn",
+          f"iTerm2 {ver} at {path}" if path else "iTerm2 not found",
+          fix=None if path else "install iTerm2 for the iTerm2 profiles")
+    r.add("apps", "ghostty", "ok" if gpath else "info",
+          f"Ghostty {gver} at {gpath}" if gpath else "Ghostty not found (optional)")
+    if not path and not gpath:
+        r.add("apps", "terminal", "fail", "neither iTerm2 nor Ghostty is installed",
+              fix="install iTerm2 or Ghostty")
+    if path:
+        api = subprocess.run(["defaults", "read", "com.googlecode.iterm2", "EnableAPIServer"],
+                             capture_output=True, text=True).stdout.strip()
+        r.add("apps", "iterm2-python-api", "ok" if api == "1" else "info",
+              "Python API enabled" if api == "1" else
+              "Python API off (only the theme show needs it)",
+              fix=None if api == "1" else "iTerm2 Settings > General > Magic > Enable Python API")
+
+
+def check_tools(r, manifest, downloads=None):
+    brew = shutil.which("brew")
+    downloads = downloads or {}
+    needs = sorted(k for k, v in manifest.items() if v["source"].startswith("brew:"))
+    stranded = sorted(k for k in needs if not downloads.get(manifest[k]["source"], {}).get("sha256"))
+    if brew:
+        r.add("tools", "homebrew", "ok", f"Homebrew at {brew}")
+    elif stranded:
+        r.add("tools", "homebrew", "warn",
+              f"no Homebrew, and no pinned download for {', '.join(stranded)}",
+              fix="add url + sha256 for them under downloads in fonts/manifest.json")
+    else:
+        r.add("tools", "homebrew", "info",
+              f"no Homebrew: the font installer downloads the {len(needs)} Homebrew-sourced "
+              f"faces from each cask's pinned URL and checks their SHA-256")
+    for tool in ("curl", "unzip", "git"):
+        found = shutil.which(tool)
+        r.add("tools", tool, "ok" if found else "warn",
+              f"{tool} at {found}" if found else f"{tool} not found")
+
+
+def check_plan(r, plan):
+    profiles = [p for group in plan.values() for p in group]
+    guids = [p["Guid"] for p in profiles]
+    names = [p["Name"] for p in profiles]
+    dup_g = sorted({g for g in guids if guids.count(g) > 1})
+    dup_n = sorted({n for n in names if names.count(n) > 1})
+    r.add("plan", "profiles", "fail" if dup_g else "ok",
+          f"{len(plan)} files, {len(profiles)} profiles, {len(set(guids))} unique GUIDs",
+          fix="duplicate GUIDs in the spec: " + ", ".join(dup_g) if dup_g else None,
+          files=len(plan), profiles=len(profiles))
+    if dup_n:
+        r.add("plan", "names", "warn", "duplicate profile names: " + ", ".join(dup_n))
+
+
+def compare(path, want):
+    """-> (status, detail): how the live file differs from a fresh build.
+    Names the differing keys, because anything listed is overwritten by the
+    build, including edits iTerm2 saved back into the file."""
+    try:
+        live = {p.get("Guid"): p for p in json.loads(path.read_text())["Profiles"]}
+    except (ValueError, KeyError):
+        return "info", "not JSON as the build writes it; the build will replace it"
+    keys, gone = {}, 0
+    for p in want:
+        old = live.pop(p["Guid"], None)
+        if old is None:
+            gone += 1
+            continue
+        for k in set(p) | set(old):
+            if p.get(k) != old.get(k):
+                keys[k] = keys.get(k, 0) + 1
+    if not keys and not gone and not live:
+        return "ok", f"{len(want)} profiles, matches a fresh build"
+    parts = [f"{k} ({n})" for k, n in sorted(keys.items())]
+    if gone:
+        parts.append(f"{gone} profile(s) new")
+    if live:
+        parts.append(f"{len(live)} profile(s) the build no longer makes")
+    detail = "the build will overwrite: " + ", ".join(parts)
+    if "Rewritable" in keys:
+        # The build never writes this; iTerm2 3.7 betas have added it to every
+        # profile (seen 2026-11-25, pin #32). A reload alone does not, so some
+        # action does: note what you did in iTerm2 just before it appeared.
+        return "warn", detail + ("; iTerm2 added Rewritable, which we avoid. "
+                                 f"Rebuild to remove it, and record the trigger on pin #32 "
+                                 f"(file modified {time.ctime(path.stat().st_mtime)})")
+    return "info", detail
+
+
+def check_dynamic(r, plan):
+    if sys.platform != "darwin":
+        return
+    ours = {p["Guid"]: p["Name"] for g in plan.values() for p in g}
+    if not DYNAMIC.is_dir():
+        r.add("dynamic", "folder", "info", f"{DYNAMIC} does not exist yet; the build creates it")
+        return
+    seen = {}                       # guid -> first file that has it
+    for f in sorted(DYNAMIC.iterdir()):
+        if f.name.startswith(".") or not f.is_file():
+            continue                # iTerm2 skips hidden files (.DS_Store)
+        try:
+            guids, names = load_profile_file(f)
+        except Exception as e:      # noqa: BLE001 - any parse failure is the finding
+            r.add("dynamic", f.name, "fail", f"iTerm2 cannot parse this file ({e.__class__.__name__})",
+                  fix=f"move it out of {DYNAMIC}")
+            continue
+        clash = [g for g in guids if g in seen]
+        for g in guids:
+            seen.setdefault(g, f.name)
+        if f.name in plan:
+            r.add("dynamic", f.name, *compare(f, plan[f.name]))
+        elif clash or any(g in ours for g in guids):
+            r.add("dynamic", f.name, "fail",
+                  f"not a retro-terminals file, but repeats {len(set(guids) & (set(ours) | set(seen)))} "
+                  f"of its GUIDs; iTerm2 loads every file here and reports duplicate GUIDs",
+                  fix=f"move it to {BACKUPS}")
+        else:
+            r.add("dynamic", f.name, "info", f"another tool's file, {len(guids)} profiles, no clashes")
+        if clash and f.name in plan:
+            r.add("dynamic", f.name + " (duplicates)", "fail",
+                  f"GUIDs also in {', '.join(sorted({seen[g] for g in clash}))}")
+
+
+def check_static(r, plan):
+    if sys.platform != "darwin":
+        return
+    res = subprocess.run(["defaults", "export", "com.googlecode.iterm2", "-"], capture_output=True)
+    if res.returncode != 0:
+        r.add("static", "settings", "info", "no iTerm2 settings yet (fresh install)")
+        return
+    # iTerm2 caches each loaded dynamic profile here too, flagged; skip those.
+    saved = [b for b in plistlib.loads(res.stdout).get("New Bookmarks", [])
+             if not b.get("Is Dynamic Profile")]
+    ours = {p["Guid"] for g in plan.values() for p in g}
+    names = {p["Name"] for g in plan.values() for p in g}
+    guid_clash = [b.get("Name") for b in saved if b.get("Guid") in ours]
+    name_clash = [b.get("Name") for b in saved if b.get("Name") in names and b.get("Guid") not in ours]
+    r.add("static", "guids", "fail" if guid_clash else "ok",
+          f"{len(saved)} saved profiles; GUID clashes: {', '.join(guid_clash) or 'none'}",
+          fix="delete or re-GUID those saved profiles in iTerm2 Settings > Profiles" if guid_clash else None)
+    if name_clash:
+        r.add("static", "names", "warn",
+              f"saved profiles share a name with ours (both will be listed): {', '.join(name_clash)}")
+
+
+def check_fonts(r, plan, manifest, downloads=None):
+    downloads = downloads or {}
+    users = {}                      # face -> machines that name it
+    for group in plan.values():
+        for p in group:
+            for key in ("Normal Font", "Non Ascii Font"):
+                users.setdefault(p[key].rsplit(" ", 1)[0], set()).add(p["Name"])
+    local = bp._parse_local_fonts(bp.LOCAL_FONTS)
+    local_faces = {ps or bp.ITERM_POSTSCRIPT.get(fam, fam): name
+                   for name, (fam, _, ps, _) in local.items()}
+    resolved = resolve_fonts(sorted(set(users) | set(local_faces) |
+                                    {v["fallback"] for v in manifest.values() if v.get("fallback")}))
+    brew = bool(shutil.which("brew"))
+    for face in sorted(users):
+        who = ", ".join(sorted(users[face]))
+        entry = manifest.get(face)
+        if entry is None:
+            r.add("fonts", face, "fail", f"not in fonts/manifest.json, so no install source (used by {who})",
+                  fix="add the face and its source to fonts/manifest.json")
+            continue
+        src = entry["source"]
+        if resolved is None:
+            r.add("fonts", face, "info", f"cannot check registration on this OS ({src})")
+        elif resolved.get(face):
+            r.add("fonts", face, "ok", f"registered ({src})")
+        elif src == "system":
+            fb = entry.get("fallback")
+            present = font_file_present(face)
+            fb_ok = fb and resolved.get(fb)
+            r.add("fonts", face, "warn",
+                  f"system face not registered{' (file present: ' + present + ')' if present else ''}; "
+                  f"{who} would fall back",
+                  fix=f"add fonts.local overrides pointing those machines at {fb}" if fb_ok else None)
+        elif src.startswith("private:"):
+            r.add("fonts", face, "warn",
+                  f"missing, and it has no public source ({src[8:]}); {who} would fall back",
+                  fix="install it from the private repo, or publish the font")
+        elif src.startswith("brew:") and not brew and not downloads.get(src, {}).get("sha256"):
+            r.add("fonts", face, "warn",
+                  f"missing; needs {src} but there is no Homebrew and no pinned download; "
+                  f"{who} would fall back",
+                  fix="add url + sha256 for it under downloads in fonts/manifest.json")
+        elif src.startswith("brew:") and not brew:
+            ver = downloads[src].get("version", "?")
+            r.add("fonts", face, "info",
+                  f"missing; no Homebrew, so the font installer downloads {src[5:]} v{ver} "
+                  f"(sha256 pinned)")
+        else:
+            r.add("fonts", face, "info", f"missing; the font installer fetches it ({src})")
+    for face in sorted(set(manifest) - set(users)):
+        r.add("fonts", face, "info", "in fonts/manifest.json but no profile uses it")
+    for face, machine in sorted(local_faces.items()):
+        known = any(p["Name"] == machine for g in plan.values() for p in g)
+        if not known:
+            r.add("fonts", f"fonts.local: {machine}", "warn", "names no such machine; the override does nothing")
+        elif resolved is not None and not resolved.get(face):
+            r.add("fonts", f"fonts.local: {machine}", "fail",
+                  f"override points at {face}, which is not registered; {machine} would fall back",
+                  fix=f"install {face} or remove the line from {bp.LOCAL_FONTS}")
+        else:
+            r.add("fonts", f"fonts.local: {machine}", "ok", f"override to {face}")
+
+
+def scripts_dir():
+    custom = subprocess.run(["defaults", "read", "com.googlecode.iterm2", "CustomScriptsFolder"],
+                            capture_output=True, text=True).stdout.strip() if sys.platform == "darwin" else ""
+    return Path(custom).expanduser() if custom else ITERM / "Scripts"
+
+
+def check_writable(r):
+    targets = {
+        "iTerm2 dynamic profiles": DYNAMIC,
+        "fonts": HOME / "Library/Fonts",
+        "iTerm2 scripts": scripts_dir(),
+        "Ghostty config": HOME / ".config/ghostty",
+        "retro-terminals config": HOME / ".config/retro-terminals",
+        "commands": HOME / ".local/bin",
+        "installer backups": BACKUPS,
+    }
+    for label, path in targets.items():
+        ok, base = writable(path)
+        r.add("writable", label, "ok" if ok else "fail",
+              f"{path}" + ("" if path.exists() else f" (created under {base})"),
+              fix=None if ok else f"make {base} writable")
+
+
+def check_shell(r):
+    rcs = [HOME / n for n in (".zshrc", ".zshrc.local", ".zprofile")]
+    wired = [str(f) for f in rcs if f.is_file() and "retro-prompts.zsh" in f.read_text(errors="replace")]
+    r.add("shell", "retro-prompts", "ok" if wired else "info",
+          f"sourced from {', '.join(wired)}" if wired else
+          "not wired into your zsh startup files; the installer adds a marked block")
+    path_dirs = os.environ.get("PATH", "").split(os.pathsep)
+    local_bin = str(HOME / ".local/bin")
+    cmds = [c for c in ("retro-banner", "retro-boot", "retro-demo", "retro-random") if shutil.which(c)]
+    r.add("shell", "commands", "ok" if len(cmds) == 4 else "info",
+          f"{len(cmds)} of 4 retro commands on PATH"
+          + ("" if local_bin in path_dirs else f"; {local_bin} is not on PATH"))
+    auto = scripts_dir() / "AutoLaunch"
+    found = sorted(f.name for f in auto.iterdir()) if auto.is_dir() else []
+    r.add("shell", "autolaunch", "info",
+          f"iTerm2 AutoLaunch has: {', '.join(found)}" if found else
+          "iTerm2 AutoLaunch is empty; startup scripts stay opt-in")
+
+
+def check_staged(r, staged, plan):
+    """Gate a staged build (pin #16): is it safe to move into the live folder?"""
+    staged = Path(staged).resolve()
+    if not staged.is_dir():
+        r.add("staged", "folder", "fail", f"{staged} is not a folder")
+        return
+    if DYNAMIC.resolve() in (staged, *staged.parents):
+        r.add("staged", "folder", "fail",
+              "staging folder is inside DynamicProfiles; iTerm2 would load both copies",
+              fix="stage under ~/Library/Application Support/retro-terminals/")
+        return
+    files = {f.name for f in staged.iterdir() if f.is_file() and not f.name.startswith(".")}
+    missing, extra = sorted(set(plan) - files), sorted(files - set(plan))
+    r.add("staged", "files", "fail" if missing or extra else "ok",
+          f"{len(files & set(plan))} of {len(plan)} expected files"
+          + (f"; missing {', '.join(missing)}" if missing else "")
+          + (f"; unexpected {', '.join(extra)}" if extra else ""))
+    guids, total = [], 0
+    for name in sorted(files & set(plan)):
+        try:
+            data = json.loads((staged / name).read_text())
+            profiles = data["Profiles"]
+        except (ValueError, KeyError, TypeError) as e:
+            r.add("staged", name, "fail", f"not a readable profile file ({e.__class__.__name__})")
+            continue
+        incomplete = [p.get("Name", "?") for p in profiles
+                      if not all(p.get(k) for k in ("Name", "Guid", "Normal Font"))]
+        want = {p["Guid"] for p in plan[name]}
+        got = {p.get("Guid") for p in profiles}
+        ok = len(profiles) == len(plan[name]) and got == want and not incomplete
+        r.add("staged", name, "ok" if ok else "fail",
+              f"{len(profiles)} profiles (expected {len(plan[name])})"
+              + ("" if got == want else "; GUIDs differ from the spec")
+              + (f"; missing Name/Guid/font: {', '.join(incomplete)}" if incomplete else ""))
+        guids += [p.get("Guid") for p in profiles]
+        total += len(profiles)
+    dups = sorted({g for g in guids if guids.count(g) > 1})
+    r.add("staged", "guids", "fail" if dups else "ok",
+          f"{total} profiles, {len(set(guids))} unique GUIDs"
+          + (f"; duplicated: {', '.join(dups)}" if dups else ""))
+    if DYNAMIC.is_dir():
+        mine = set(guids)
+        for f in sorted(DYNAMIC.iterdir()):
+            if f.name in plan or f.name.startswith(".") or not f.is_file():
+                continue            # our own files are what we are replacing
+            try:
+                theirs, _ = load_profile_file(f)
+            except Exception:       # noqa: BLE001 - reported by the full preflight
+                continue
+            clash = mine & set(theirs)
+            if clash:
+                r.add("staged", f"live: {f.name}", "fail",
+                      f"repeats {len(clash)} of the staged GUIDs; iTerm2 would report duplicates",
+                      fix=f"move it to {BACKUPS}")
+
+
+# ---------------------------------------------------------------- report
+
+def predict(r, plan):
+    counts = {s: sum(c["status"] == s for c in r.checks) for s in ("ok", "info", "warn", "fail")}
+    fallback = sorted({c["check"] for c in r.checks if c["area"] == "fonts" and c["status"] in ("warn", "fail")
+                       and not c["check"].startswith("fonts.local")})
+    n = sum(len(g) for g in plan.values())
+    if counts["fail"]:
+        text = f"install would hit {counts['fail']} blocking problem(s); fix those first"
+    else:
+        text = f"install would write {len(plan)} files / {n} profiles with no GUID conflicts"
+        if fallback:
+            text += f"; {len(fallback)} font face(s) would fall back ({', '.join(fallback)})"
+    return counts, text
+
+
+def main():
+    args = sys.argv[1:]
+    as_json = "--json" in args
+    staged = None
+    if "--staged" in args:
+        i = args.index("--staged")
+        if i + 1 >= len(args):
+            sys.exit("retro-preflight: --staged needs a directory")
+        staged = args[i + 1]
+    full = json.loads(MANIFEST.read_text())
+    manifest, downloads = full["faces"], full.get("downloads", {})
+    shipped = planned()             # what a new user's build writes
+    local_overrides()
+    plan = planned()                # what a build on this Mac writes
+    r = Report()
+    if as_json:
+        print(json.dumps(dict(event="preflight.start", repo=str(REPO), staged=staged,
+                              strategy="read-only checks; nothing is written")), flush=True)
+    if staged:
+        checks = (lambda r: check_staged(r, staged, plan),)
+    else:
+        checks = (check_host, check_apps, lambda r: check_tools(r, manifest, downloads),
+                  lambda r: check_plan(r, plan), lambda r: check_dynamic(r, plan),
+                  lambda r: check_static(r, plan), lambda r: check_fonts(r, shipped, manifest, downloads),
+                  check_writable, check_shell)
+    for check in checks:
+        try:
+            check(r)
+        except Exception as e:      # noqa: BLE001 - a broken check is itself a finding
+            r.add("preflight", getattr(check, "__name__", "check"), "fail",
+                  f"check crashed: {e.__class__.__name__}: {e}")
+    counts, prediction = predict(r, plan)
+    if staged:
+        prediction = (f"safe to move {len(plan)} files into {DYNAMIC}" if not counts["fail"]
+                      else "do not install: the staged build failed its checks")
+    elapsed = round((time.monotonic() - START) * 1000)
+    if as_json:
+        for c in r.checks:
+            print(json.dumps(dict(event="preflight.check", **{k: v for k, v in c.items() if v is not None})))
+        print(json.dumps(dict(event="preflight.finish", elapsed_ms=elapsed, prediction=prediction, **counts)))
+    else:
+        mark = {"ok": "  ok ", "info": " info", "warn": " WARN", "fail": " FAIL"}
+        area = None
+        for c in r.checks:
+            if c["area"] != area:
+                area = c["area"]
+                print(f"\n{area}")
+            print(f"{mark[c['status']]}  {c['check']}: {c['detail']}")
+            if c["fix"] and c["status"] in ("warn", "fail"):
+                print(f"        fix: {c['fix']}")
+        print(f"\n{counts['ok']} ok, {counts['info']} info, {counts['warn']} warn, "
+              f"{counts['fail']} fail in {elapsed} ms")
+        print(f"prediction: {prediction}")
+    sys.exit(1 if counts["fail"] else 0)
+
+
+if __name__ == "__main__":
+    main()

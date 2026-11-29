@@ -7,3 +7,4 @@ tasks/
 # reference/ — local stash of source images for banner art; found media,
 # stays out of the public repo
 reference/
+.serena/

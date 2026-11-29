@@ -47,8 +47,8 @@ launch` / `retro-random` create the window instead, so the machine arrives
 whole. Or wire it into iTerm2 itself:
 
 ```bash
-integration/iterm2/install.sh                  # menu entry + AutoLaunch
-integration/iterm2/install.sh --no-autolaunch  # menu entry only
+integration/iterm2/install.sh                  # menu entry only
+integration/iterm2/install.sh --autolaunch     # menu entry + a random machine at every iTerm2 start
 ```
 
 That adds **Scripts ▸ Random Retro Terminal** to the menu bar and fires one at
@@ -68,9 +68,32 @@ restoration, preventing font-specific profiles from inheriting oversized state.
 ## Install (build them into your iTerm2)
 
 ```bash
+tools/retro-preflight     # check this Mac first: read-only, under a second
 ./install.sh              # fetch fonts + build all profiles into iTerm2
 ./install.sh --no-fonts   # profiles only (fonts already present)
 ```
+
+`retro-preflight` reports what an install would do and what would go wrong,
+without changing anything: missing apps and tools, profile GUID clashes (with
+stray files in DynamicProfiles, which iTerm2 loads whatever their name, or with
+profiles saved in iTerm2's settings), each font checked the way iTerm2 looks it
+up, your `fonts.local` overrides, and the folders an install writes to. It ends
+with a prediction, for example how many profiles would fall back to a
+substitute font. `--json` emits one event per line for other tools. Exit 1
+means a blocking problem.
+
+`install.sh` runs the preflight itself and stops on a blocking problem. It then
+builds the profiles into a staging folder
+(`~/Library/Application Support/retro-terminals/staging.*`), checks the staged
+build with `tools/retro-preflight --staged DIR` (the four files, the expected
+profiles and GUIDs, no duplicates, no clash with other files in
+DynamicProfiles), and only then moves the files into iTerm2's live folder. If
+either check fails, your installed profiles are left exactly as they were, and
+the staging folder is kept so you can see what went wrong. To build somewhere
+else yourself: `python3 build_profiles.py --dest DIR`.
+
+Every font the profiles name must be listed, with where to get it, in
+`fonts/manifest.json`; a test fails if a profile names a font that isn't.
 
 Under the hood the profiles are built by one script:
 
@@ -142,12 +165,20 @@ Everything about a machine's boot is plain-text data you can edit:
 
 | File | What it is |
 |---|---|
-| `banners/<key>.txt` | the big ASCII art + its colors (`#:` header: `bg`, `base`, `frame`, `paint <hex> <glyphs>`, `line <n> <hex>` for stripes) |
+| `banners/<key>.txt` | the big ASCII art + its colors (`#:` header: `bg`, `base`, `frame`, `paint <hex> <glyphs>`, `line <n> <hex>` for stripes, `title <text>` for the fallback plate) |
+| `banners/<key>.small.txt` | optional compact art, drawn when the window is too short for the full banner (same format) |
 | `banners/<key>.boot` | the typed chatter (`#: cps <n>`, then lines; `@sleep`, `@bell`, `@art`, `@print` directives; legacy sound metadata is ignored) |
 | `~/.config/retro-terminals/banners/<key>.txt` | **your art override** — wins over the shipped file |
 | `~/.config/retro-terminals/boot/<key>.boot` | **your chatter override** |
 | `~/.config/retro-terminals/boot/<key>.sh` | full takeover: your script replaces the whole presentation |
 | `~/.config/retro-terminals/fonts.local` | **your font override** — repoint any machine at a face you own |
+
+**Short windows.** Art taller than the window would scroll its own top off, so
+`retro-banner` measures the window first. If the full art doesn't fit with a
+line to spare, it draws `<key>.small.txt` if there is one, otherwise a
+one-line title plate in the banner's colors. `RETRO_BANNER_ROWS=<n>` overrides
+the measured height; `RETRO_BANNER_ROWS=0` always draws the full art. The
+shipped compact banners are built by `tools/banner-shrink` (see below).
 
 **Banner-art generators.** Two tools produce banner-ready glyph art:
 
@@ -159,7 +190,21 @@ tools/image-to-ascii.py photo.png --mode ansi --tint 0,220,255           # stand
 
 # parametric atom diagram (atompunk) - geometry as tunable numbers
 tools/atom-diagram.py
+
+# compact <key>.small.txt versions for short windows, from recipes
+tools/banner-shrink                # plan all; writes nothing
+tools/banner-shrink roci --show    # plan one and print it
+tools/banner-shrink --write        # write every compact banner that fits
+
+# check what the renderer actually paints, as a PNG (no terminal or font)
+RETRO_BANNER_ROWS=25 tools/retro-banner roci | tools/ansi-preview roci.png
 ```
+
+`banner-shrink` reads `banners/small-recipes.json`: per machine, which lines
+of the full banner to keep and which braille lines to resample, and by how
+much. Colors carry over from the full banner. After editing a full banner or a
+recipe, run `--write`; a test fails if a compact banner no longer matches its
+recipe. To hand-draw a compact banner instead, remove its recipe entry.
 
 `image-to-ascii.py` samples an image through ImageMagick (`brew install
 imagemagick`); braille mode packs 2x4 square subpixels per cell, the smoothest
@@ -362,18 +407,115 @@ is using.
   Neo-tree opts fragment with pure-ASCII `+`/`-` folders and single-letter git
   symbols — usage in `integration/nvim/lua/retro/icons.lua`.
 
+## iTerm2 profile show
+
+**Retro Theme Show** browses all profiles installed in iTerm2, starting with the
+current default and advancing every five seconds. Each preview uses the real
+profile's font, colors, cursor, and chrome in a dedicated window. It shows:
+
+- The machine's colored splash art, rendered by `tools/retro-banner`, including
+  overrides in `~/.config/retro-terminals/banners/`. Unmapped custom profiles
+  show a fallback message.
+- The configured font name and size, plus the non-ASCII fallback when enabled.
+- Regular, bold, italic, and bold italic samples, with the profile's bold/italic
+  settings listed. Samples show how iTerm2 renders those styles; they do not
+  claim that a separate font face is installed.
+- All 16 ANSI colors as labeled normal and bright chips.
+
+### Install and launch
+
+First install profiles with `./install.sh`. Enable the Python API in iTerm2's
+**Settings > General > Magic**, and ensure iTerm2's Python scripting runtime is
+installed. Then run:
+
+```sh
+python3 integration/iterm2/install-themeshow.py
+```
+
+This optional installer adds **Retro Theme Show.py** to iTerm2's configured
+Scripts directory and its `AutoLaunch` subdirectory. It checks the existing API
+setting without changing it. Restart iTerm2 to refresh the Scripts menu;
+afterward the show runs at application startup and can also be opened from
+**Scripts > Retro Theme Show**. The regular `./install.sh` does not install the
+show. The wrappers reference this checkout, so rerun the installer after moving
+it. Ordinary tool updates take effect when you close and reopen the show.
+
+### Controls
+
+| Key | Action |
+|---|---|
+| Left/right or h/l | Previous/next profile; pause playback |
+| Space | Pause/resume five-second playback |
+| Up/down or k/j | Scroll tall splash art |
+| Enter | Save the displayed profile as default and open a shell using it |
+| q or Escape | Cancel without changing the default |
+| Close preview window | Cancel without changing the default |
+
+Confirmation uses iTerm2's `async_make_default` API and reads the default GUID
+back to verify the save. Existing shells are left alone. The preview repaints
+only when its content or size changes, sends each frame as one synchronized
+update, and redraws after resize events. Splash scrolling resets on profile
+changes; narrow windows clip content to their width.
+
+### Startup migration and rollback
+
+The installer preserves the old random AutoLaunch script as
+`retro-random.scpt.disabled` in `~/Library/Application Support/retro-terminals/backups/`,
+outside every folder iTerm2 or launchd scans.
+The manual **Random Retro Terminal** menu entry remains available. Avoid
+rerunning `integration/iterm2/install.sh --autolaunch` alongside the show,
+since that reinstalls the random startup window.
+
+If this checkout's `retro-default` login LaunchAgent targets both terminals,
+the installer changes it to `--terminal ghostty` so login cannot overwrite your
+chosen iTerm2 default. Its original plist is backed up to the same backups folder as
+`com.giantravens.retro-default.plist.before-themeshow`; Ghostty continues rolling
+at the next login. Do not reinstall a login randomizer targeting iTerm2 if you
+want your choice to persist.
+
+To disable startup, move `AutoLaunch/Retro Theme Show.py` out of `AutoLaunch`.
+To remove both entry points, remove that wrapper and the top-level
+`Retro Theme Show.py`. To restore random startup, move
+`retro-random.scpt.disabled` from the backups folder to `AutoLaunch/retro-random.scpt`.
+These changes do not undo the selected default profile.
+
+JSON events in iTerm2's Script Console include the input manifest, profile
+previews, verified default, completion, and classified errors. If a running
+show predates the flicker or resize fixes, close it and reopen from Scripts.
+
 ## Window titles
 
-Both backends pin the **machine name** in the window/tab title by default, so a
-screen full of tubes is easy to tell apart:
+**iTerm2** profiles use **Profile & Session Name** (`Title Components = 64`),
+so the machine identity remains visible alongside titles supplied by tmux or
+the shell. Equal profile/session names are displayed once; iTerm2 chooses the
+ordering and separator. The shared tmux integration supplies `tmux - SESSION`
+using `set-titles on` and `set-titles-string 'tmux - #S'`.
 
-- **iTerm2** (`build_profiles.py`) sets each profile's *Profile Name* title
-  component (`Title Components = 32`). The shell can rename the *session* but not
-  the *profile*, so the machine name stays put under tmux/starship/boot banners.
-- **Ghostty** (`build_ghostty.py`) writes a static `title = <name>` into each
-  config. Static means it *replaces* the dynamic dir/command title.
+For existing profiles, migrate only title settings (preserving other settings
+and backing up each JSON file) with:
 
-Pass `--no-titles` to either builder to keep dynamic titles instead.
+```sh
+python3 integration/iterm2/update-titles.py
+```
+
+Ensure `~/.tmux.conf` sources
+`integration/tmux-retro-status.conf` from this checkout; that makes new servers
+load the title settings as well as the theme-following status bar. For an
+already-running server, source the updated config or run:
+
+```sh
+tmux set-option -g set-titles on
+tmux set-option -g set-titles-string 'tmux - #S'
+```
+
+Run those commands on the remote host for a remote tmux server. Attach, session
+switches, and renames then update the title. `build_profiles.py --no-titles`
+leaves title components to iTerm2 defaults.
+
+**Ghostty** still writes a static `title = <name>` into each generated config,
+replacing dynamic directory/command titles. Build with
+`python3 build_ghostty.py --no-titles` to allow dynamic titles instead; the
+iTerm2 migration does not change Ghostty configs.
 
 ## Fonts & provenance
 
@@ -406,4 +548,3 @@ Ghostty is where the tube gets genuinely curved.
 
 Now go make your terminal look like it belongs on a starship. `READY.`
  ▮
-

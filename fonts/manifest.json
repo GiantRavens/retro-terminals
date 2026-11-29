@@ -1,0 +1,154 @@
+{
+  "_about": "Every font face the shipped profiles name, keyed by the name iTerm2 resolves (PostScript name, or the family where iTerm2 accepts it). tools/retro-preflight fails if a profile names a face missing from this list, so a new font cannot ship without a source. source: brew:<cask> | url:<download> | repo:<GitHub repo> | private:<local path> (no public source) | system (ships with macOS). downloads: how fonts/install-fonts.py fetches a source without Homebrew, keyed by the same source string. url plus sha256 (verified; brew entries copy the cask's pinned version and checksum, so update them together with the cask), files = which font files to install from the archive (matched by file name, * allowed), save_as = file name when the download is itself the font. sha256 null = upstream URL is unversioned, so it is not pinned; the observed checksum is logged instead.",
+  "faces": {
+    "3270-Regular": {
+      "family": "IBM 3270",
+      "source": "brew:font-3270"
+    },
+    "Terminus (TTF)": {
+      "family": "Terminus (TTF)",
+      "source": "brew:font-terminus"
+    },
+    "Departure Mono": {
+      "family": "Departure Mono",
+      "source": "brew:font-departure-mono"
+    },
+    "MartianMono-NrRg": {
+      "family": "Martian Mono",
+      "source": "brew:font-martian-mono"
+    },
+    "SymbolsNFM": {
+      "family": "Symbols Nerd Font Mono",
+      "source": "brew:font-symbols-only-nerd-font"
+    },
+    "Glass TTY VT220": {
+      "family": "Glass TTY VT220",
+      "source": "url:https://sensi.org/~svo/glasstty/Glass_TTY_VT220.ttf"
+    },
+    "C64 Pro Mono": {
+      "family": "C64 Pro Mono",
+      "source": "url:https://style64.org/file/C64_TrueType_v1.2.1-STYLE.zip"
+    },
+    "PrintChar21": {
+      "family": "Print Char 21",
+      "source": "url:https://www.kreativekorp.com/swdownload/fonts/retro/pr.zip"
+    },
+    "Bedstead": {
+      "family": "Bedstead",
+      "source": "url:https://bjh21.me.uk/bedstead/bedstead.otf"
+    },
+    "ConvairMono-Regular": {
+      "family": "Convair Mono",
+      "source": "repo:GiantRavens/convair-mono"
+    },
+    "ConvairMono-Bold": {
+      "family": "Convair Mono",
+      "source": "repo:GiantRavens/convair-mono"
+    },
+    "RadiantPrimeMono-Regular": {
+      "family": "Radiant Prime Mono",
+      "source": "private:~/Desktop/notebook/code/radiant-prime-mono"
+    },
+    "Courier": {
+      "family": "Courier",
+      "source": "system",
+      "fallback": "CourierNewPSMT"
+    },
+    "Menlo": {
+      "family": "Menlo",
+      "source": "system"
+    }
+  },
+  "downloads": {
+    "brew:font-3270": {
+      "version": "3.0.1",
+      "url": "https://github.com/rbanffy/3270font/releases/download/v3.0.1/3270_fonts_d916271.zip",
+      "sha256": "623fb815b16d6c4940b5014a21c5474ef6cddb02c325d03f153341b676b4cffa",
+      "files": [
+        "3270-Regular.otf",
+        "3270Condensed-Regular.otf",
+        "3270SemiCondensed-Regular.otf"
+      ]
+    },
+    "brew:font-terminus": {
+      "version": "4.49.3",
+      "url": "https://files.ax86.net/terminus-ttf/files/4.49.3/terminus-ttf-4.49.3.zip",
+      "sha256": "0ead921d98d99a4590ffe6cd66dc037fc0a2ceea1c735d866ba73fe058257577",
+      "files": [
+        "TerminusTTF-4.49.3.ttf",
+        "TerminusTTF-Bold-4.49.3.ttf",
+        "TerminusTTF-Bold-Italic-4.49.3.ttf",
+        "TerminusTTF-Italic-4.49.3.ttf"
+      ]
+    },
+    "brew:font-departure-mono": {
+      "version": "1.500",
+      "url": "https://github.com/rektdeckard/departure-mono/releases/download/v1.500/DepartureMono-1.500.zip",
+      "sha256": "bf3e48059aeef4617ec585bdea81dcc3491c576b3e7a472f52faf40e09ee5c3a",
+      "files": [
+        "DepartureMono-Regular.otf"
+      ]
+    },
+    "brew:font-martian-mono": {
+      "version": "1.1.0",
+      "url": "https://github.com/evilmartians/mono/releases/download/v1.1.0/martian-mono-1.1.0-otf.zip",
+      "sha256": "2570b4fd6da9d641a6385f092167a21707448274d5b87cd85244411d868d3a80",
+      "files": [
+        "MartianMono-*.otf"
+      ]
+    },
+    "brew:font-symbols-only-nerd-font": {
+      "version": "3.5.1",
+      "url": "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/NerdFontsSymbolsOnly.tar.xz",
+      "sha256": "01172f37db8543edb102e5cb5c64101c9f4686630804d49b419aa07b23a69996",
+      "files": [
+        "SymbolsNerdFont-Regular.ttf",
+        "SymbolsNerdFontMono-Regular.ttf"
+      ]
+    },
+    "url:https://sensi.org/~svo/glasstty/Glass_TTY_VT220.ttf": {
+      "url": "https://sensi.org/~svo/glasstty/Glass_TTY_VT220.ttf",
+      "sha256": null,
+      "save_as": "Glass_TTY_VT220.ttf"
+    },
+    "url:https://style64.org/file/C64_TrueType_v1.2.1-STYLE.zip": {
+      "url": "https://style64.org/file/C64_TrueType_v1.2.1-STYLE.zip",
+      "sha256": null,
+      "files": [
+        "C64_Pro_Mono-STYLE.ttf"
+      ]
+    },
+    "url:https://www.kreativekorp.com/swdownload/fonts/retro/pr.zip": {
+      "url": "https://www.kreativekorp.com/swdownload/fonts/retro/pr.zip",
+      "sha256": null,
+      "files": [
+        "PrintChar21.ttf"
+      ]
+    },
+    "url:https://bjh21.me.uk/bedstead/bedstead.otf": {
+      "url": "https://bjh21.me.uk/bedstead/bedstead.otf",
+      "sha256": null,
+      "save_as": "Bedstead.otf"
+    },
+    "repo:GiantRavens/convair-mono": {
+      "url": "https://github.com/GiantRavens/convair-mono/releases/latest/download/ConvairMono.zip",
+      "sha256": null,
+      "files": [
+        "ConvairMono-*.ttf"
+      ],
+      "local": [
+        "../convair-mono/fonts",
+        "~/Desktop/notebook/code/convair-mono/fonts"
+      ]
+    },
+    "private:~/Desktop/notebook/code/radiant-prime-mono": {
+      "local": [
+        "~/Desktop/notebook/code/radiant-prime-mono/fonts"
+      ],
+      "files": [
+        "RadiantPrimeMono-*.ttf",
+        "RadiantPrimeMono-*.otf"
+      ]
+    }
+  }
+}

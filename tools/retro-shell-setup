@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""retro-shell-setup - wire retro-terminals into zsh and onto PATH, safely re-runnable.
+
+Two jobs, each planned before anything is touched:
+
+  zsh      a marked block in ~/.zshrc ($ZDOTDIR honoured) that sources
+           retro-prompts.zsh and puts ~/.local/bin on PATH. Re-running
+           replaces the block in place, never adds a second one. If you
+           already source retro-prompts.zsh yourself, outside the block, the
+           block leaves sourcing to you and only handles PATH. ~/.zshrc is
+           backed up before every change.
+  links    ~/.local/bin/retro-{banner,boot,demo,random} -> this repo's tools.
+           A stale link (an old checkout) is repointed; a real file is never
+           overwritten, only reported.
+
+    tools/retro-shell-setup              # apply
+    tools/retro-shell-setup --dry-run    # plan only
+    tools/retro-shell-setup --remove     # take the block and our links out
+    tools/retro-shell-setup --json       # one JSON event per line
+
+Exit 1 if something could not be done (for example a real file where a link
+should go). Called by install.sh unless --no-shell.
+"""
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+HOME = Path.home()
+ZDOT = Path(os.environ.get("ZDOTDIR", HOME))
+RC = ZDOT / ".zshrc"
+OTHER_RCS = [ZDOT / ".zshrc.local", ZDOT / ".zprofile", ZDOT / ".zshenv"]
+BIN = HOME / ".local/bin"
+COMMANDS = ("retro-banner", "retro-boot", "retro-demo", "retro-random")
+BACKUPS = HOME / "Library/Application Support/retro-terminals/backups"
+START = "# >>> retro-terminals (managed by install.sh; edit outside this block) >>>"
+END = "# <<< retro-terminals <<<"
+
+
+def block(source_prompts):
+    lines = [START,
+             'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; '
+             '*) export PATH="$HOME/.local/bin:$PATH" ;; esac']
+    if source_prompts:
+        lines.append(f'[[ -r "{REPO}/retro-prompts.zsh" ]] && source "{REPO}/retro-prompts.zsh"')
+    lines.append(END)
+    return "\n".join(lines) + "\n"
+
+
+def split(text):
+    """-> (before, existing block or None, after)."""
+    if START in text and END in text.split(START, 1)[1]:
+        before, rest = text.split(START, 1)
+        inner, after = rest.split(END, 1)
+        return before, START + inner + END + "\n", after.lstrip("\n")
+    return text, None, ""
+
+
+def sourced_elsewhere(rc_text_outside):
+    texts = [rc_text_outside] + [f.read_text(errors="replace") for f in OTHER_RCS if f.is_file()]
+    return any("retro-prompts.zsh" in t for t in texts)
+
+
+def plan_zsh(remove):
+    text = RC.read_text(errors="replace") if RC.is_file() else ""
+    before, existing, after = split(text)
+    outside = before + after
+    if remove:
+        new = outside if existing else text
+        return dict(action="remove" if existing else "absent", text=new, changed=new != text,
+                    detail="remove the block" if existing else "no block to remove")
+    yours = sourced_elsewhere(outside)
+    on_path = str(BIN) in os.environ.get("PATH", "").split(os.pathsep)
+    if yours and on_path and not existing:
+        return dict(action="none", text=text, changed=False, yours=True,
+                    detail="nothing to add: you source retro-prompts.zsh and ~/.local/bin is on PATH")
+    want = block(source_prompts=not yours)
+    if existing:
+        new = before + want + ("\n" + after if after else "")
+    else:
+        new = text + ("" if not text or text.endswith("\n") else "\n") + ("\n" if text else "") + want
+    detail = ("PATH only; you already source retro-prompts.zsh yourself" if yours
+              else "source retro-prompts.zsh and put ~/.local/bin on PATH")
+    action = "unchanged" if new == text else ("update" if existing else "add")
+    return dict(action=action, text=new, changed=new != text, detail=detail, yours=yours)
+
+
+def plan_links(remove):
+    out = []
+    for name in COMMANDS:
+        target, link = REPO / "tools" / name, BIN / name
+        if remove:
+            ours = link.is_symlink() and Path(os.readlink(link)).resolve() == target.resolve()
+            out.append(dict(name=name, action="remove" if ours else "leave",
+                            detail="our link" if ours else "not our link; left alone"))
+        elif link.is_symlink():
+            current = Path(os.readlink(link))
+            if current.resolve() == target.resolve():
+                out.append(dict(name=name, action="ok", detail=f"-> {target}"))
+            else:
+                out.append(dict(name=name, action="repoint", detail=f"{current} -> {target}"))
+        elif link.exists():
+            out.append(dict(name=name, action="blocked",
+                            detail=f"{link} is a real file; not overwriting"))
+        else:
+            out.append(dict(name=name, action="create", detail=f"-> {target}"))
+    return out
+
+
+def main():
+    args = sys.argv[1:]
+    dry, remove, as_json = "--dry-run" in args, "--remove" in args, "--json" in args
+
+    def say(kind, human, **f):
+        if as_json:
+            print(json.dumps(dict(event=f"shell.{kind}", **f)), flush=True)
+        else:
+            print(human, flush=True)
+
+    z = plan_zsh(remove)
+    links = plan_links(remove)
+    say("plan", f"== Shell setup ({'remove' if remove else 'install'}{', dry run' if dry else ''}) ==",
+        rc=str(RC), remove=remove, dry_run=dry)
+    say("plan.zsh", f"   zsh    {z['action']:<9} {RC}: {z['detail']}", rc=str(RC),
+        action=z["action"], detail=z["detail"])
+    for l in links:
+        say("plan.link", f"   link   {l['action']:<9} {BIN / l['name']} {l['detail']}", **l)
+    if dry:
+        return 0
+
+    failed = 0
+    if z["changed"]:
+        BACKUPS.mkdir(parents=True, exist_ok=True)
+        if RC.is_file():
+            backup = BACKUPS / f".zshrc.{time.strftime('%Y%m%d-%H%M%S')}"
+            shutil.copy2(RC, backup)
+            say("backup", f"   backed up {RC} -> {backup}", path=str(backup))
+        tmp = RC.with_name(f".{RC.name}.retro-tmp")
+        tmp.write_text(z["text"])
+        if RC.is_file():
+            shutil.copymode(RC, tmp)
+        os.replace(tmp, RC)
+        say("zsh", f"   {z['action']}: {RC}", action=z["action"])
+    for l in links:
+        link, target = BIN / l["name"], REPO / "tools" / l["name"]
+        if l["action"] in ("create", "repoint"):
+            BIN.mkdir(parents=True, exist_ok=True)
+            if link.is_symlink():
+                link.unlink()
+            link.symlink_to(target)
+            say("link", f"   {l['action']}: {link} -> {target}", **l)
+        elif l["action"] == "remove":
+            link.unlink()
+            say("link", f"   removed {link}", **l)
+        elif l["action"] == "blocked":
+            failed += 1
+            say("blocked", f"   FAIL {l['detail']}", **l)
+    say("finish", "   done" + (f"; {failed} problem(s)" if failed else "")
+        + ("" if remove else "; open a new terminal (or `exec zsh`) to pick it up"), failed=failed)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

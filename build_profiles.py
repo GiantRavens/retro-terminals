@@ -19,7 +19,7 @@ Design notes (Cognitive Honing: push logic down, keep the spec declarative):
 
 Run:  python3 build_profiles.py            # write + report
       python3 build_profiles.py --stdout   # print JSON, don't write
-      python3 build_profiles.py --no-titles # don't pin the Profile Name in the title
+      python3 build_profiles.py --no-titles # leave title components to iTerm2 defaults
 """
 
 import json
@@ -1154,10 +1154,33 @@ apply_local_fonts()
 # Emit  --  one JSON file per group, all hot-loaded by iTerm2
 # ---------------------------------------------------------------------------
 
+def atomic_write(dest, text, temp_dir=None):
+    """Write text so readers see the old file or the new one, never half of it.
+
+    temp_dir must be on the same volume as dest. Put it outside any folder an
+    app scans: iTerm2 loads every file in DynamicProfiles, whatever its name.
+    """
+    import tempfile
+    temp_dir = temp_dir or os.path.dirname(dest)
+    fd, temp = tempfile.mkstemp(prefix="." + os.path.basename(dest), dir=temp_dir)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.path.exists(dest):
+            os.chmod(temp, os.stat(dest).st_mode & 0o777)
+        os.replace(temp, dest)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
 def _write(dest_dir, filename, profiles):
     dest = os.path.join(dest_dir, filename)
-    with open(dest, "w") as f:
-        f.write(json.dumps({"Profiles": profiles}, indent=2))
+    # iTerm2 hot-reloads DynamicProfiles; stage the temp file in its parent.
+    atomic_write(dest, json.dumps({"Profiles": profiles}, indent=2),
+                 temp_dir=os.path.dirname(os.path.abspath(dest_dir)))
     print(f"Wrote {len(profiles):>2} profiles -> {filename}")
     for p in profiles:
         print(f"    {p['Name']:<24} {p['Normal Font']:<20} guid={p['Guid'][:8]}")
@@ -1375,20 +1398,27 @@ def write_shell_palettes(dest_dir):
 
 
 def main():
-    # iTerm2 "Title Components" bitmask: 32 (1<<5) = Profile Name (verified against
-    # the iTerm2 Python API TitleComponents enum). Pinned by default so the
-    # tab/title shows the machine name; the shell (tmux/starship/banner) can rename
-    # the *session* but not the *profile*, so it stays put. NB 4 = Working Directory
-    # (iTerm2's own default) — that's why an earlier 4 did nothing. --no-titles off.
+    # Include the mutable session name alongside the profile, so tmux's OSC
+    # title identifies the session while the machine identity stays visible.
+    # 64 = PROFILE_AND_SESSION_NAME; iTerm2 deduplicates equal names.
     if "--no-titles" not in sys.argv:
         for p in PROFILES + FICTION + AESTHETIC + CORPO:
-            p["Title Components"] = 32
+            p["Title Components"] = 64
     if "--stdout" in sys.argv:
         print(json.dumps({"Profiles": PROFILES + FICTION + AESTHETIC + CORPO}, indent=2))
         return
     dest_dir = os.path.expanduser(
         "~/Library/Application Support/iTerm2/DynamicProfiles"
     )
+    # --dest DIR: write the four profile files there instead, so install.sh can
+    # build into a staging folder and check it before touching iTerm2's live
+    # folder (pin #16). Keep DIR outside DynamicProfiles: iTerm2 loads every
+    # file in it, so a staging copy there would duplicate all 47 GUIDs.
+    if "--dest" in sys.argv:
+        i = sys.argv.index("--dest")
+        if i + 1 >= len(sys.argv):
+            sys.exit("build_profiles.py: --dest needs a directory")
+        dest_dir = os.path.abspath(os.path.expanduser(sys.argv[i + 1]))
     os.makedirs(dest_dir, exist_ok=True)
     _write(dest_dir, "retro-terminals.json", PROFILES)
     _write(dest_dir, "fictional-terminals.json", FICTION)

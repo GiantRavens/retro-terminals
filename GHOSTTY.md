@@ -7,6 +7,19 @@ profiles, browse/tune/publish in the studio, and opt into theme-following tmux.
 Everything is single-sourced from `build_profiles.py` — the same 39 palettes the
 iTerm2 profiles use. Edit a color once, rebuild, both backends agree.
 
+**Interactive appearance picker:** [Ghostty workbench](integration/ghostty/README.md)
+browses full retro looks, ordinary themes, installed fonts, and CRT on/off in
+Ghostty's actual renderer. Run `python3 tools/ghostty-workbench install`, then
+`ghostty-show`. Enter saves; Escape restores. It also provides `ghostty-fonts`,
+`ghostty-roll`, and `ghostty-tmux HOST` for remote sessions in native tabs.
+Run `ghostty-crt` to adjust curvature, bloom, scanlines and the other CRT dials
+live while retaining your current colors and font. Up/down selects, left/right
+adjusts, Enter saves globally, and Escape restores. Sessions using the shared
+shader/config adopt the changes; explicit launch overrides may take precedence.
+The tmux launcher checks remote terminfo before attaching and falls back to
+`xterm-256color` when the forwarded terminal type is unavailable, printing a
+diagnostic in that tab.
+
 > Paths in this doc use `/path/to/retro-terminals` — substitute wherever you
 > cloned this repo.
 
@@ -110,7 +123,9 @@ editable text files in `banners/<key>.txt` / `banners/<key>.boot`; see
 one — start from a copy: `cp banners/hal.txt ~/.config/retro-terminals/banners/`,
 edit, and preview with `tools/retro-banner hal`. A file with a `#:` header is
 rendered with its own paint rules; a headerless file prints verbatim (embed your
-own ANSI, or leave it plain to ride the machine's palette).
+own ANSI, or leave it plain to ride the machine's palette). Art taller than the
+window falls back to `<machine>.small.txt`, then a one-line title plate; see
+[Short windows](GUIDE.md) in the guide.
 
 ### One instance per machine — and why
 

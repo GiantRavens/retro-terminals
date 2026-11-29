@@ -1,0 +1,60 @@
+{
+  "_about": "Recipes for tools/banner-shrink: blocks over the full banner's art lines (1-based, header excluded). Run tools/banner-shrink --write after editing a full banner or a recipe.",
+  "apple2": {
+    "blocks": [
+      "shrink 1-16 x0.625 t0.3",
+      "blank",
+      "keep 18-22",
+      "blank",
+      "keep 24-24"
+    ]
+  },
+  "atari": {
+    "blocks": [
+      "shrink 1-14 x0.6 t0.3",
+      "blank",
+      "keep 16-22",
+      "blank",
+      "keep 24-24"
+    ]
+  },
+  "atompunk": {
+    "blocks": [
+      "shrink 1-24 x0.7 t0.3",
+      "blank",
+      "keep 26-26"
+    ]
+  },
+  "hal": {
+    "blocks": [
+      "keep 1-3",
+      "keep 5-19",
+      "blank",
+      "keep 27-27"
+    ]
+  },
+  "roci": {
+    "blocks": [
+      "shrink 1-21 x0.62 t0.4",
+      "keep 22-28"
+    ]
+  },
+  "solarpunk": {
+    "blocks": [
+      "shrink 1-18 x0.67 t0.3",
+      "blank",
+      "keep 20-20",
+      "blank",
+      "keep 22-22",
+      "blank",
+      "keep 24-24"
+    ]
+  },
+  "tyrell": {
+    "blocks": [
+      "shrink 1-24 x0.75 t0.45",
+      "blank",
+      "keep 26-26"
+    ]
+  }
+}

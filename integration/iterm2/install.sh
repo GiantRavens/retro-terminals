@@ -21,16 +21,20 @@ TMP="$(mktemp -t retro-random-XXXX).applescript"
 trap 'rm -f "$TMP"' EXIT
 sed "s|@RETRO_RANDOM@|$LAUNCHER|" "$SRC" > "$TMP"
 
-mkdir -p "$DEST/AutoLaunch"
+mkdir -p "$DEST"
+[[ " $* " == *" --autolaunch "* ]] && mkdir -p "$DEST/AutoLaunch"
 osacompile -o "$DEST/Random Retro Terminal.scpt" "$TMP"
 echo "   menu entry  -> $DEST/Random Retro Terminal.scpt"
 
-if [[ "${1:-}" == "--no-autolaunch" ]]; then
-  echo "   autolaunch  -> skipped (--no-autolaunch)"
-else
+# AutoLaunch is opt-in (pin #16): a script there runs every time iTerm2
+# starts, which nobody should get without asking for it. --no-autolaunch is
+# still accepted, as a no-op, for anything that passed it before.
+if [[ " $* " == *" --autolaunch "* ]]; then
   osacompile -o "$DEST/AutoLaunch/retro-random.scpt" "$TMP"
   echo "   autolaunch  -> $DEST/AutoLaunch/retro-random.scpt"
   echo "   (iTerm2 opens its own default window too; turn that off in"
   echo "    Settings > General > Startup if you want only the random one)"
+else
+  echo "   autolaunch  -> not installed (opt in with --autolaunch)"
 fi
 echo "Restart iTerm2 to pick up the Scripts menu."

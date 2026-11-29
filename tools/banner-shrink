@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""banner-shrink - build compact banners/<key>.small.txt from the full art.
+
+retro-banner draws <key>.small.txt when the full banner won't fit the window
+(see GUIDE.md, "Short windows"). This tool makes those compact versions from
+the full banner instead of redrawing them by hand, so they stay true to it.
+
+Recipes are data, in banners/small-recipes.json: per machine, an ordered list
+of blocks over the full banner's art lines (1-based, header excluded):
+
+    "keep 18-22"              copy lines verbatim (wordmarks, text)
+    "shrink 1-16 x0.625 t0.3" resample braille lines by factor x; a dot is
+                              lit when at least fraction t of its source
+                              area is lit (raise t for crisper, sparser art).
+                              t works in steps: near x0.6 each output dot
+                              covers 1 or 2 source dots, so coverage is 0.25,
+                              0.5 or 1 and t0.35 == t0.4. Check with --show.
+    "blank"                   one empty line
+
+Colors carry over: every source cell is colored exactly as retro-banner paints
+it, shrunk cells take their dots' majority color, and the header is rebuilt.
+Paint rules are keyed by glyph, so when shrinking makes one glyph appear in
+two colors, the minority cells move to the nearest glyph that their color
+owns (the same trick as braille-layers.py). Block glyphs (HAL's eye) do not
+resample; keep them and drop other lines instead.
+
+    tools/banner-shrink                  # plan every recipe; writes nothing
+    tools/banner-shrink roci --show      # plan one and print the result
+    tools/banner-shrink --write          # write every .small.txt that fits
+    tools/banner-shrink roci --write     # write one
+
+The plan is one JSON line per machine: art lines, rows rendered in color,
+widest line, whether it fits a 25-row window, and whether the file on disk
+would change. A recipe that doesn't fit is refused, not written. Preview the
+colors with:  RETRO_BANNER_ROWS=25 tools/retro-banner roci | tools/ansi-preview roci.png
+"""
+import json
+import os
+import runpy
+import sys
+from collections import Counter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+RECIPES = os.path.join(REPO, "banners", "small-recipes.json")
+MAX_ROWS = 24        # a 25-row window, minus the prompt's line
+MAX_COLS = 75        # retro-banner pads art by 4; column 80 wraps
+rb = runpy.run_path(os.path.join(HERE, "retro-banner"))
+
+BITS = [(0x01, 0, 0), (0x02, 0, 1), (0x04, 0, 2), (0x40, 0, 3),
+        (0x08, 1, 0), (0x10, 1, 1), (0x20, 1, 2), (0x80, 1, 3)]
+POINTS = set("●✦")          # tiny marks: keep, placed at the scaled position
+REGIONS = set("▓█")         # solid fills: kept where they cover most of a cell
+
+
+def is_braille(ch):
+    return 0x2800 <= ord(ch) <= 0x28FF
+
+
+def cell_color(spec, ch, n):
+    if spec["lines"].get(n):
+        return spec["lines"][n]
+    for chars, hx in spec["rules"]:
+        if ch in chars:
+            return hx
+    if ch in rb["FRAME"] and spec["frame"]:
+        return spec["frame"]
+    return spec["base"]
+
+
+def shrink(spec, art, a, b, f, thr):
+    rows = art[a - 1:b]
+    W = max(len(r) for r in rows)
+    H = len(rows)
+    dots = [[None] * (W * 2) for _ in range(H * 4)]      # None or color
+    specials = []                                        # (row, col, ch, color)
+    for r, line in enumerate(rows):
+        n = a + r
+        for c, ch in enumerate(line):
+            if ch == " ":
+                continue
+            col = cell_color(spec, ch, n)
+            if is_braille(ch):
+                v = ord(ch) - 0x2800
+                for bit, dx, dy in BITS:
+                    if v & bit:
+                        dots[r * 4 + dy][c * 2 + dx] = col
+            else:
+                specials.append((r, c, ch, col))
+    oh = max(1, round(H * f))
+    ow = max(1, round(W * f))
+    sy, sx = (H * 4) / (oh * 4), (W * 2) / (ow * 2)
+    out = [[" "] * ow for _ in range(oh)]
+    colors = [[None] * ow for _ in range(oh)]
+    for R in range(oh):
+        for C in range(ow):
+            v, votes = 0, Counter()
+            for bit, dx, dy in BITS:
+                y0, x0 = (R * 4 + dy) * sy, (C * 2 + dx) * sx
+                ys = range(int(y0), max(int(y0) + 1, int(y0 + sy)))
+                xs = range(int(x0), max(int(x0) + 1, int(x0 + sx)))
+                lit = [dots[y][x] for y in ys for x in xs
+                       if y < H * 4 and x < W * 2 and dots[y][x]]
+                if lit and len(lit) / (len(ys) * len(xs)) >= thr:
+                    v |= bit
+                    votes.update(lit)
+            if v:
+                out[R][C] = chr(0x2800 + v)
+                colors[R][C] = votes.most_common(1)[0][0]
+    # Solid regions: an output cell becomes the region glyph when most of the
+    # source cells it covers are that glyph.
+    region = {(r, c): (ch, col) for r, c, ch, col in specials if ch in REGIONS}
+    for R in range(oh):
+        for C in range(ow):
+            cover = Counter()
+            cells = [(r, c) for r in range(int(R / f), int((R + 1) / f) or 1)
+                     for c in range(int(C / f), int((C + 1) / f) or 1)]
+            for rc in cells:
+                if rc in region:
+                    cover[region[rc]] += 1
+            if cover and cover.most_common(1)[0][1] * 2 >= len(cells):
+                (ch, col), _ = cover.most_common(1)[0]
+                out[R][C], colors[R][C] = ch, col
+    for r, c, ch, col in specials:
+        if ch in REGIONS:
+            continue
+        R, C = min(oh - 1, round(r * f)), min(ow - 1, round(c * f))
+        out[R][C], colors[R][C] = ch, col
+    # Re-center: keep the block's visual center where the original's was, so a
+    # shrunk logo still sits over the wordmark it was drawn above.
+    def span(grid):
+        cols = [c for row in grid for c, ch in enumerate(row) if ch != " "]
+        return (min(cols) + max(cols)) / 2 if cols else 0
+    shift = round(span(rows) - span(out))
+    if shift > 0:
+        out = [[" "] * shift + row for row in out]
+        colors = [[None] * shift + row for row in colors]
+    elif shift < 0:
+        out = [row[-shift:] for row in out]
+        colors = [row[-shift:] for row in colors]
+    return ["".join(l).rstrip() for l in out], colors
+
+
+def separate(body, colors, owner):
+    """Make every braille glyph belong to one color, as braille-layers.py does.
+
+    Paint rules are keyed by glyph, so a glyph used by two colors paints both
+    the same. The majority color keeps the glyph; each other cell moves to the
+    nearest glyph (fewest dots changed) that its own color owns or that is free.
+    """
+    votes = Counter()
+    for l, cl in zip(body, colors):
+        for ch, c in zip(l, cl):
+            if c and is_braille(ch):
+                votes[(ch, c)] += 1
+    for (ch, c), _ in votes.most_common():
+        owner.setdefault(ch, c)
+    out = []
+    for l, cl in zip(body, colors):
+        row = list(l)
+        for i, (ch, c) in enumerate(zip(l, cl)):
+            if not c or not is_braille(ch) or owner[ch] == c:
+                continue
+            v = ord(ch) - 0x2800
+            best = None
+            for cand in range(1, 256):
+                g = chr(0x2800 + cand)
+                if owner.get(g, c) != c:
+                    continue
+                d = bin(cand ^ v).count("1")
+                if best is None or d < best[0]:
+                    best = (d, g)
+            if best:
+                row[i] = best[1]
+                owner.setdefault(best[1], c)
+        out.append("".join(row))
+    return out
+
+
+def build(key, recipe, title=None):
+    spec, art = rb["parse"](rb["find_banner"](key))
+    lines, linecolor, glyphs = [], {}, {}
+    owner = {}
+    for blk in recipe:
+        if blk[0] == "blank":
+            lines.append("")
+        elif blk[0] == "keep":
+            for n in range(blk[1], blk[2] + 1):
+                lines.append(art[n - 1])
+                if spec["lines"].get(n):
+                    linecolor[len(lines)] = spec["lines"][n]
+        else:
+            _, a, b, f, thr = blk
+            src_line_mode = all(spec["lines"].get(n) for n in range(a, b + 1)
+                                if art[n - 1].strip())
+            body, colors = shrink(spec, art, a, b, f, thr)
+            if not src_line_mode:
+                body = separate(body, colors, owner)
+            for l, cl in zip(body, colors):
+                lines.append(l)
+                used = Counter(c for c in cl if c)
+                if src_line_mode and used:
+                    linecolor[len(lines)] = used.most_common(1)[0][0]
+                else:
+                    for ch, c in zip(l, cl):
+                        if c and c != spec["base"] and is_braille(ch):
+                            glyphs.setdefault(ch, Counter())[c] += 1
+    while lines and not lines[-1].strip():
+        lines.pop()
+    head = []
+    for k in ("bg", "base", "frame"):
+        if spec[k]:
+            head.append(f"#: {k} {spec[k]}")
+    if title:
+        head.append(f"#: title {title}")
+    new_rules = {}
+    for ch, votes in glyphs.items():
+        new_rules.setdefault(votes.most_common(1)[0][0], []).append(ch)
+    for col, chs in new_rules.items():
+        head.append(f"#: paint {col} {''.join(sorted(chs))}")
+    base_glyphs = {g for g, c in owner.items() if c == spec["base"]}
+    for chars, col in spec["rules"]:
+        # Drop original-rule glyphs now owned by the base color in shrunk art.
+        keep = "".join(sorted(set(chars) - base_glyphs))
+        line = f"#: paint {col} {keep}"
+        if keep and line not in head:
+            head.append(line)
+    for n in sorted(linecolor):
+        head.append(f"#: line {n} {linecolor[n]}")
+    return "\n".join(head + lines) + "\n", len(lines)
+
+
+def parse_block(text):
+    """'shrink 1-16 x0.625 t0.3' / 'keep 18-22' / 'blank' -> tuple."""
+    parts = text.split()
+    if parts == ["blank"]:
+        return ("blank",)
+    a, _, b = parts[1].partition("-")
+    a, b = int(a), int(b or a)
+    if parts[0] == "keep":
+        return ("keep", a, b)
+    if parts[0] == "shrink":
+        opts = {p[0]: float(p[1:]) for p in parts[2:]}
+        return ("shrink", a, b, opts.get("x", 0.6), opts.get("t", 0.3))
+    raise ValueError(f"unknown block: {text!r}")
+
+
+def plan(key, recipe):
+    spec, _ = rb["parse"](rb["find_banner"](key))
+    text, n = build(key, [parse_block(b) for b in recipe["blocks"]], recipe.get("title"))
+    sspec, sart = parse_text(text)
+    rows = rb["height"](sspec, sart, True)
+    cols = max((len(l) for l in sart), default=0)
+    dest = os.path.join(REPO, "banners", f"{key}.small.txt")
+    old = open(dest, encoding="utf-8").read() if os.path.exists(dest) else None
+    return text, dest, dict(event="banner-shrink.plan", machine=key, art_lines=n,
+                            rows_color=rows, max_cols=cols,
+                            fits=rows <= MAX_ROWS and cols <= MAX_COLS,
+                            change="new" if old is None else
+                            ("unchanged" if old == text else "changed"))
+
+
+def parse_text(text):
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+        f.write(text)
+    try:
+        return rb["parse"](f.name)
+    finally:
+        os.unlink(f.name)
+
+
+def main():
+    args = sys.argv[1:]
+    write, show = "--write" in args, "--show" in args
+    with open(RECIPES, encoding="utf-8") as f:
+        recipes = {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+    keys = [a for a in args if not a.startswith("-")] or sorted(recipes)
+    unknown = [k for k in keys if k not in recipes]
+    if unknown:
+        sys.exit(f"banner-shrink: no recipe for {', '.join(unknown)} in {RECIPES}")
+    failed = 0
+    for key in keys:
+        text, dest, report = plan(key, recipes[key])
+        print(json.dumps(report), flush=True)
+        if show:
+            print(text)
+        if not write:
+            continue
+        if not report["fits"]:
+            failed += 1
+            print(json.dumps(dict(event="banner-shrink.refused", machine=key,
+                                  reason=f"needs {report['rows_color']} rows / "
+                                         f"{report['max_cols']} cols; limit "
+                                         f"{MAX_ROWS} / {MAX_COLS}")), flush=True)
+            continue
+        if report["change"] != "unchanged":
+            with open(dest, "w", encoding="utf-8") as f:
+                f.write(text)
+        print(json.dumps(dict(event="banner-shrink.wrote", machine=key,
+                              path=os.path.relpath(dest, REPO),
+                              change=report["change"])), flush=True)
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

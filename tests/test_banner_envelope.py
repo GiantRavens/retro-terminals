@@ -12,8 +12,11 @@ So the envelope is asserted here rather than eyeballed. Two ceilings:
            reaches column 80 wraps because the cursor auto-wraps on the next
            character -- so 79 is the last safe column, not 80.
 
-  rows     the presentation is banner + chatter + spec line. The banner alone
-           has to leave room for the rest inside a 25-row window.
+  rows     a 25-row window must show the whole plate with a line left for the
+           prompt. Tall art is allowed: retro-banner measures the window and
+           falls back to <key>.small.txt, then a one-line title plate. So the
+           check renders every machine at 25 rows, and separately proves the
+           full art still draws when the window has room.
 
 Count DECODED CHARACTERS, never bytes. The first audit of this used
 `awk '{print length}'` and reported 223 columns for a 77-column banner, because
@@ -52,12 +55,15 @@ MAX_ROWS = 24        # banner alone, inside a 25-row window
 ALL = bp.PROFILES + bp.FICTION + bp.AESTHETIC + bp.CORPO
 
 
-def render(key):
-    """Plain-text render of one banner, as characters."""
+def render(key, rows=None, color=False):
+    """Render of one banner, one string per printed row.
+
+    rows=None is captured output, which always gets the full art. Color adds
+    the background band rows, so height checks must look at both modes."""
     buf = io.StringIO()
     import contextlib
     with contextlib.redirect_stdout(buf):
-        rb.render(key, color=False)
+        rb.render(key, color=color, rows=rows)
     return [ln.rstrip("\n") for ln in buf.getvalue().split("\n")]
 
 
@@ -90,16 +96,59 @@ class BannerEnvelopeTests(unittest.TestCase):
                 over.append(f"{p['Name']} ({key}) = {w} cols")
         self.assertEqual([], over, f"banners wrap at 80 columns: {over}")
 
-    def test_no_banner_fills_the_whole_window(self):
+    def test_every_banner_fits_a_default_window(self):
         tall = []
         for p in ALL:
             key = bp.SHELL_KEY.get(p["Name"])
             if not key or rb.find_banner(key) is None:
                 continue
-            h = len([l for l in render(key)])
-            if h > MAX_ROWS:
-                tall.append(f"{p['Name']} ({key}) = {h} rows")
-        self.assertEqual([], tall, f"banners leave no room for chatter: {tall}")
+            for color in (False, True):
+                # split("\n") yields one extra entry after the last newline
+                h = len(render(key, rows=MAX_ROWS + 1, color=color)) - 1
+                if h > MAX_ROWS:
+                    tall.append(f"{p['Name']} ({key}, color={color}) = {h} rows")
+        self.assertEqual([], tall, f"banners scroll off a 25-row window: {tall}")
+
+    def test_full_art_draws_when_the_window_has_room(self):
+        # The fallback must not fire early: with room, the plate is the full art.
+        for p in ALL:
+            key = bp.SHELL_KEY.get(p["Name"])
+            if not key or rb.find_banner(key) is None:
+                continue
+            full = render(key)
+            with self.subTest(machine=key):
+                self.assertEqual(full, render(key, rows=len(full) + 1))
+
+    def test_compact_banners_are_used_and_fit(self):
+        # A shipped <key>.small.txt must be what a default window gets: if it
+        # were too tall, the renderer would silently skip it for the title plate.
+        for small in sorted((ROOT / "banners").glob("*.small.txt")):
+            key = small.name[:-len(".small.txt")]
+            spec, art = rb.parse(str(small))
+            with self.subTest(machine=key):
+                self.assertLessEqual(rb.height(spec, art, True), MAX_ROWS,
+                                     f"{small.name} too tall for a 25-row window")
+                self.assertLessEqual(max(len(l) for l in art), MAX_COLS - 4)
+                self.assertEqual(render(key, rows=MAX_ROWS + 1, color=True),
+                                 render(key + ".small", color=True))
+
+    def test_compact_banners_match_their_recipes(self):
+        # Edit a full banner and its .small.txt goes stale silently. Regenerate
+        # with `tools/banner-shrink --write`; a hand-drawn .small.txt should
+        # drop its entry from banners/small-recipes.json instead.
+        import json
+        import subprocess
+        out = subprocess.run([str(ROOT / "tools" / "banner-shrink")],
+                             capture_output=True, text=True, check=True).stdout
+        stale = [r["machine"] for r in map(json.loads, out.splitlines())
+                 if r["change"] != "unchanged" or not r["fits"]]
+        self.assertEqual([], stale, "run tools/banner-shrink --write")
+
+    def test_title_plate_names_the_machine(self):
+        # Last fallback, when even the compact art won't fit: a title plate
+        # with the display name from retro-palettes.zsh.
+        plate = "\n".join(render("hal", rows=6))
+        self.assertIn("HAL 9000", plate)
 
 
 if __name__ == "__main__":

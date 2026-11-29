@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Full-profile iTerm2 slideshow. Run from iTerm2's Scripts menu/AutoLaunch."""
+import asyncio
+import curses
+import contextlib
+import io
+import re
+import runpy
+import json
+from pathlib import Path
+import shlex
+import sys
+import tempfile
+import time
+
+
+def emit(event, **fields):
+    print(json.dumps(dict(event=event, **fields)), flush=True)
+
+
+def publish(path, data):
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(data))
+    temporary.replace(path)
+
+
+def splash(name):
+    """Reuse the boot renderer and its override precedence, without boot delays."""
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    with contextlib.redirect_stdout(io.StringIO()):
+        import build_profiles as profiles
+        renderer = runpy.run_path(str(root / 'tools/retro-banner'))
+    key = profiles.SHELL_KEY.get(name)
+    if not key or not renderer['find_banner'](key):
+        return [f'No splash screen for {name}.']
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        renderer['render'](key)
+    return output.getvalue().strip('\n').splitlines()
+
+
+def clip_ansi(line, width):
+    """Keep SGR colors while limiting columns; discard other escape controls."""
+    parts = re.findall(r'\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07)|[^\x1b]', line)
+    out, columns = [], 0
+    for part in parts:
+        if part.startswith('\x1b'):
+            if re.fullmatch(r'\x1b\[[0-9;:]*m', part):
+                out.append(part)
+        elif part.isprintable() and columns < width:
+            out.append(part)
+            columns += 1
+    return ''.join(out) + '\x1b[0m'
+
+
+def font_samples(metadata):
+    if metadata is None:
+        return ['Font: loading profile...', '', '']
+    normal = metadata.get('normal_font') or 'unspecified'
+    extra = metadata.get('non_ascii_font') if metadata.get('use_non_ascii_font') else None
+    title = f'Font: {normal}' + (f' | Non-ASCII: {extra}' if extra else '')
+    samples = 'Regular Aa09  \x1b[1mBold Aa09\x1b[0m  \x1b[3mItalic Aa09\x1b[0m  \x1b[1;3mBold italic Aa09\x1b[0m'
+    flags = ('Profile styles: bold ' + ('on' if metadata.get('use_bold_font') else 'off')
+             + ', italic ' + ('on' if metadata.get('use_italic_font') else 'off'))
+    return [title, samples, flags]
+
+
+def buffered_frame(lines, width):
+    """One paint operation, no intermediate blank screen; clear stale row tails."""
+    rows = ''.join(f'\x1b[{row + 1};1H{clip_ansi(line, max(0, width - 1))}\x1b[K'
+                   for row, line in enumerate(lines))
+    # Synchronized output keeps the terminal from presenting half a frame.
+    return '\x1b[?2026h' + rows + '\x1b[?2026l'
+
+
+def ui(directory):
+    directory = Path(directory)
+    names = json.loads((directory / 'profiles.json').read_text())
+
+    cache = {}
+
+    def screen(win):
+        index, playing, last = 0, True, time.monotonic()
+        offset = 0
+        win.keypad(True)
+        win.timeout(100)
+        try:
+            curses.curs_set(0)
+        except curses.error:
+            pass
+        publish(directory / 'choice.json', dict(action='preview', index=index))
+        # Finish curses initialization once; only the buffered ANSI renderer
+        # writes the display afterward. getch remains responsible for keys.
+        win.refresh()
+        previous_frame = None
+        while True:
+            height, width = win.getmaxyx()
+            banner = cache.setdefault(names[index], None)
+            if banner is None:
+                banner = cache[names[index]] = splash(names[index])
+            metadata = None
+            font_path = directory / 'font.json'
+            if font_path.exists():
+                candidate = json.loads(font_path.read_text())
+                if candidate['index'] == index:
+                    metadata = candidate
+            footer = max(3, height - 14)
+            room = max(0, footer - 3)
+            offset = min(offset, max(0, len(banner) - room))
+            lines = [''] * height
+            lines[0] = 'RETRO TERMINALS / PROFILE SHOW'
+            if height > 1:
+                lines[1] = f'{index + 1}/{len(names)}  {names[index]}'
+            footer_lines = font_samples(metadata) + [
+                'ANSI palette: normal', '', '',
+                'ANSI palette: bright', '', '',
+                'Left/right: browse   Space: pause/play',
+                'Enter: MAKE DEFAULT   q/Esc: cancel',
+                'Playing (5 seconds/profile)' if playing else 'Paused',
+                f'Splash {offset + 1}-{min(offset + room, len(banner))}/{len(banner)} | Up/down: scroll',
+            ]
+            for row, line in enumerate(footer_lines, footer):
+                if row < height:
+                    lines[row] = line
+            state = (index, playing, offset, height, width, json.dumps(metadata, sort_keys=True))
+            if state != previous_frame:
+                for row, line in enumerate(banner[offset:offset + room], 3):
+                    lines[row] = line
+                labels = ('Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White')
+                for bright in range(2):
+                    row = footer + 4 + bright * 3
+                    if row < height:
+                        lines[row] = ''.join(
+                            f'\x1b[{40 + bright * 60 + color}m       \x1b[0m '
+                            for color in range(8))
+                    if row + 1 < height:
+                        lines[row + 1] = ''.join(f'{label:<8}' for label in labels)
+                sys.stdout.write(buffered_frame(lines, width))
+                sys.stdout.flush()
+                previous_frame = state
+            # ncurses marks stdscr dirty on SIGWINCH. Its implicit refresh in
+            # getch would otherwise erase our independently painted ANSI frame.
+            win.clearok(False)
+            win.untouchwin()
+            key = win.getch()
+            if key == curses.KEY_RESIZE:
+                win.clearok(False)
+                win.untouchwin()
+                previous_frame = None
+                continue
+            if key in (curses.KEY_DOWN, ord('j')):
+                offset += 1
+            elif key in (curses.KEY_UP, ord('k')):
+                offset = max(0, offset - 1)
+            if key in (10, 13, curses.KEY_ENTER):
+                publish(directory / 'choice.json', dict(action='confirm', index=index))
+                return
+            if key in (27, ord('q')):
+                publish(directory / 'choice.json', dict(action='cancel', index=index))
+                return
+            if key == ord(' '):
+                playing = not playing
+                last = time.monotonic()
+            step = 0
+            if key in (curses.KEY_RIGHT, ord('l')):
+                step, playing = 1, False
+            elif key in (curses.KEY_LEFT, ord('h')):
+                step, playing = -1, False
+            elif playing and time.monotonic() - last >= 5:
+                step = 1
+            if step:
+                offset = 0
+                index = (index + step) % len(names)
+                last = time.monotonic()
+                publish(directory / 'choice.json', dict(action='preview', index=index))
+    curses.wrapper(screen)
+    # Keep the owned session alive until the API controller finishes.
+    time.sleep(10)
+
+
+async def show(connection):
+    import iterm2
+    profiles = sorted(await iterm2.PartialProfile.async_query(connection),
+                      key=lambda p: (p.name.casefold(), p.guid))
+    default = await iterm2.Profile.async_get_default(connection)
+    profiles.sort(key=lambda p: p.guid != default.guid)
+    emit('themeshow.manifest', profiles=[dict(name=p.name, guid=p.guid) for p in profiles],
+         strategy='owned preview window; API make_default on Enter; verify GUID',
+         prediction='default preserved until confirmation', confidence=0.95)
+    if not profiles:
+        raise RuntimeError('No installed profiles found')
+    with tempfile.TemporaryDirectory(prefix='iterm-themeshow-') as temporary:
+        directory = Path(temporary)
+        (directory / 'profiles.json').write_text(json.dumps([p.name for p in profiles]))
+        command = shlex.join([sys.executable, str(Path(__file__).resolve()), '--ui', temporary])
+        window = await iterm2.Window.async_create(connection, profile=profiles[0].name,
+                                                 command=command)
+        if window is None:
+            raise RuntimeError('Could not create preview window')
+        session = window.tabs[0].sessions[0]
+        previous = None
+        started = time.monotonic()
+        confirmed = False
+        try:
+            while True:
+                await asyncio.sleep(0.1)
+                # Closing the dedicated window is also cancellation.
+                app = await iterm2.async_get_app(connection)
+                if app.get_session_by_id(session.session_id) is None:
+                    break
+                path = directory / 'choice.json'
+                if not path.exists():
+                    if time.monotonic() - started > 15:
+                        raise RuntimeError('Preview UI did not start within 15 seconds')
+                    continue
+                message = path.read_text()
+                if message == previous:
+                    continue
+                previous = message
+                choice = json.loads(message)
+                profile = profiles[choice['index']]
+                if choice['action'] == 'cancel':
+                    break
+                if choice['action'] == 'confirm':
+                    await profile.async_make_default()
+                    actual = await iterm2.Profile.async_get_default(connection)
+                    if actual.guid != profile.guid:
+                        raise RuntimeError('Default profile verification failed')
+                    confirmed = True
+                    emit('themeshow.default_verified', name=profile.name, guid=profile.guid)
+                    await iterm2.Window.async_create(connection, profile=profile.name)
+                    break
+                full = await profile.async_get_full_profile()
+                await session.async_set_profile(full)
+                publish(directory / 'font.json', dict(
+                    index=choice['index'], normal_font=full.normal_font,
+                    non_ascii_font=full.non_ascii_font,
+                    use_non_ascii_font=full.use_non_ascii_font,
+                    use_bold_font=full.use_bold_font,
+                    use_italic_font=full.use_italic_font))
+                emit('themeshow.preview', name=profile.name, guid=profile.guid)
+        finally:
+            app = await iterm2.async_get_app(connection)
+            if app.get_session_by_id(session.session_id) is not None:
+                await window.async_close(force=True)
+            emit('themeshow.finished', confirmed=confirmed)
+
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] == '--ui':
+        ui(sys.argv[2])
+        return
+    import iterm2
+    try:
+        iterm2.run_until_complete(show)
+    except Exception as error:
+        emit('themeshow.failed', classification=type(error).__name__, reason=str(error))
+        raise
+
+
+if __name__ == '__main__':
+    main()

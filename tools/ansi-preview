@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""ansi-preview - rasterize retro-banner's 24-bit color output to an image.
+
+Checks what the renderer actually paints, with no terminal or font involved:
+braille draws as its dots, block quadrants as rectangles, and everything else
+(text, box drawing, ●, ✦, ▓) as a filled cell. Trust it for shape and color,
+not lettering. Writes PNG (no dependencies), or PPM if the name ends .ppm.
+
+    tools/retro-banner hal | tools/ansi-preview hal.png
+    RETRO_BANNER_ROWS=25 tools/retro-banner roci | tools/ansi-preview roci-small.png
+
+tools/render-banner-preview.py draws a banner file with a hand-written color
+map; this one reads the renderer's own escapes, so it also catches paint-rule
+mistakes.
+"""
+import struct
+import zlib
+import re
+import sys
+
+CW, CH = 8, 16
+QUAD = {"▀": "TL TR", "▄": "BL BR", "█": "TL TR BL BR", "▌": "TL BL", "▐": "TR BR",
+        "▖": "BL", "▗": "BR", "▘": "TL", "▝": "TR", "▙": "TL BL BR", "▛": "TL TR BL",
+        "▜": "TL TR BR", "▟": "TR BL BR", "▚": "TL BR", "▞": "TR BL"}
+BITS = [(0x01, 0, 0), (0x02, 0, 1), (0x04, 0, 2), (0x40, 0, 3),
+        (0x08, 1, 0), (0x10, 1, 1), (0x20, 1, 2), (0x80, 1, 3)]
+
+text = sys.stdin.read()
+rows = []
+fg, bg = (200, 200, 200), (0, 0, 0)
+for line in text.split("\n"):
+    cells = []
+    for tok in re.findall(r"\x1b\[[0-9;]*m|.", line):
+        if tok.startswith("\x1b"):
+            p = [int(x) for x in tok[2:-1].split(";") if x]
+            if p[:2] == [38, 2]:
+                fg = tuple(p[2:5])
+            elif p[:2] == [48, 2]:
+                bg = tuple(p[2:5])
+            elif p == [0] or not p:
+                fg, bg = (200, 200, 200), (0, 0, 0)
+            continue
+        cells.append((tok, fg, bg))
+    rows.append(cells)
+W = max(len(r) for r in rows) * CW
+H = len(rows) * CH
+img = [[(0, 0, 0)] * W for _ in range(H)]
+
+
+def fill(x0, y0, w, h, col):
+    for y in range(y0, min(H, y0 + h)):
+        for x in range(x0, min(W, x0 + w)):
+            img[y][x] = col
+
+
+for r, cells in enumerate(rows):
+    for c, (ch, f, b) in enumerate(cells):
+        x0, y0 = c * CW, r * CH
+        fill(x0, y0, CW, CH, b)
+        if ch == " ":
+            continue
+        o = ord(ch)
+        if 0x2800 <= o <= 0x28FF:
+            for bit, dx, dy in BITS:
+                if (o - 0x2800) & bit:
+                    fill(x0 + dx * 4 + 1, y0 + dy * 4 + 1, 3, 3, f)
+        elif ch in QUAD:
+            for q in QUAD[ch].split():
+                fill(x0 + (4 if q[1] == "R" else 0), y0 + (8 if q[0] == "B" else 0), 4, 8, f)
+        else:
+            fill(x0 + 1, y0 + 3, CW - 2, CH - 6, f)
+if len(sys.argv) != 2:
+    sys.exit("usage: <ansi on stdin> | ansi-preview out.png")
+if sys.argv[1].endswith(".ppm"):
+    data = f"P6 {W} {H} 255\n".encode() + bytes(v for row in img for px in row for v in px)
+else:
+    def chunk(kind, payload):
+        return (struct.pack(">I", len(payload)) + kind + payload
+                + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF))
+    raw = b"".join(b"\x00" + bytes(v for px in row for v in px) for row in img)
+    data = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+with open(sys.argv[1], "wb") as fh:
+    fh.write(data)

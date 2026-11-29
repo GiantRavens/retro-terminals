@@ -112,7 +112,8 @@ def set_ghostty(slug: str) -> None:
         sys.exit(f"retro-default: no Ghostty config {cfg} — run build_ghostty.py")
     GHOSTTY_CONFIG.parent.mkdir(parents=True, exist_ok=True)
     old = GHOSTTY_CONFIG.read_text() if GHOSTTY_CONFIG.exists() else ""
-    GHOSTTY_CONFIG.write_text(splice_ghostty(old, slug))
+    # Atomic: the config holds the user's own settings outside our fence.
+    bp.atomic_write(str(GHOSTTY_CONFIG), splice_ghostty(old, slug))
     # No boot stash needed: the machine's config carries `env = RETRO_MACHINE=`,
     # which is what retro-prompts.zsh keys the banner off.
 
@@ -145,8 +146,7 @@ def install_login(args: list[str]) -> None:
     if sys.platform != "darwin":
         sys.exit("retro-default: --install-login is macOS/launchd only")
     AGENT_PLIST.parent.mkdir(parents=True, exist_ok=True)
-    with open(AGENT_PLIST, "wb") as f:
-        plistlib.dump(agent_plist(args), f)
+    bp.atomic_write(str(AGENT_PLIST), plistlib.dumps(agent_plist(args)).decode())
     uid = os.getuid()
     subprocess.run(["launchctl", "bootout", f"gui/{uid}", str(AGENT_PLIST)],
                    capture_output=True)
