@@ -6,6 +6,9 @@
 # Tier 2 (GUI, VM only): if Ghostty is installed, launch it with a generated
 #         config and screenshot the CRT render.
 #
+# MACOS_TEST_TIERS=1 runs Tier 1 only (the pre-commit hook); the pre-push hook
+# runs both tiers in a clean VM through macvm-gate (see ci/README.md).
+#
 # Exit non-zero if any check FAILs. UNVERIFIABLE is distinct and does not fail.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -62,7 +65,14 @@ fi
 
 # Convair Mono: font binaries are fetched at install (not committed) — only
 # verifiable if already installed.
-if system_profiler SPFontsDataType 2>/dev/null | grep -qi "Convair"; then
+# system_profiler takes about 50 s, so the quick tier only checks the font file.
+if [ "${MACOS_TEST_TIERS:-all}" = "1" ]; then
+  if ls ~/Library/Fonts /Library/Fonts 2>/dev/null | grep -qi "Convair"; then
+    pass "Convair Mono font file present (quick check; registry lookup runs in the full test)"
+  else
+    unv "Convair Mono not installed (fonts are fetched by install.sh; not committed)"
+  fi
+elif system_profiler SPFontsDataType 2>/dev/null | grep -qi "Convair"; then
   pass "Convair Mono installed and registered"
 else
   unv "Convair Mono not installed (fonts are fetched by install.sh; not committed)"
@@ -71,7 +81,9 @@ fi
 # ---------- Tier 2: GUI render (VM only, if Ghostty present) ----------
 hr; echo "Tier 2 — GUI render"
 GUI_UID="$(stat -f%u /dev/console 2>/dev/null || echo 501)"
-if [ -d "/Applications/Ghostty.app" ] && who | grep -q console; then
+if [ "${MACOS_TEST_TIERS:-all}" = "1" ]; then
+  echo "SKIP  Tier 2 not requested (MACOS_TEST_TIERS=1: quick pre-commit check)"
+elif [ -d "/Applications/Ghostty.app" ] && who | grep -q console; then
   cfg="$TMP/ghostty/retro/the-matrix.conf"
   [ -f "$cfg" ] || cfg="$(find "$TMP/ghostty/retro" -name '*.conf' 2>/dev/null | head -1)"
   if [ -n "$cfg" ]; then
