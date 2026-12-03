@@ -139,7 +139,6 @@ class BannerEnvelopeTests(unittest.TestCase):
         # declared here with its reason.
         declared = {
             "nostromo": "film-accurate red registration plate on a readable ground",
-            "weyland": "unexplained since bdf10fd; align or keep, then update this note",
         }
         drifted = []
         for path in sorted((ROOT / "banners").glob("*.txt")):

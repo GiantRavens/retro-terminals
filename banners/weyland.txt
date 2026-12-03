@@ -1,4 +1,4 @@
-#: bg 120E06
+#: bg 0C0A04
 #: base F2EFE6
 #: frame F5B942
 #: paint DDA301 █

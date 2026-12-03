@@ -126,8 +126,13 @@ typeline() {  # $1 = text
 # ── the big banner, spec line, gate ──────────────────────────────────────────
 show_art() {
   local py; py="$(command -v python3 || print /usr/bin/python3)"
+  # An iTerm2 profile (--login) is wearing this machine's theme already, but
+  # hand_off exports RETRO_MACHINE only after the art. Name it here so the
+  # banner sits on the window's own background instead of a painted band.
+  local machine="${RETRO_MACHINE:-}"
+  (( LOGIN )) && machine="$KEY"
   [[ -x "$RETRO_DIR/tools/retro-banner" ]] && \
-    "$py" "$RETRO_DIR/tools/retro-banner" "$KEY" 2>/dev/null
+    RETRO_MACHINE="$machine" "$py" "$RETRO_DIR/tools/retro-banner" "$KEY" 2>/dev/null
 }
 
 spec_line() {  # gallery-card line: HAL 9000 · 2001
