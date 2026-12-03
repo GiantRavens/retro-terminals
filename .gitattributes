@@ -1,0 +1,3 @@
+# GitHub language stats (linguist): the studio, playground and banner pages are self-contained previews
+# with embedded theme data, not the project source (Python).
+*.html linguist-documentation
