@@ -3,9 +3,14 @@
 # on the exact commits being pushed, through macfactory-gate
 # (https://github.com/GiantRavens/macfactory). Bypass on purpose: git push --no-verify
 top="$(git rev-parse --show-toplevel)"
+# Inside a linked worktree, --show-toplevel is the worktree folder, so "next to
+# this repo" must also mean next to the main checkout: the parent of the
+# shared .git folder. Without this, every push from a worktree skipped the VM.
+main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 gate="${MACFACTORY_GATE:-${MACVM_GATE:-}}"
 [ -n "$gate" ] || gate="$(command -v macfactory-gate || command -v macvm-gate || true)"
-for g in "$top/../macfactory/macfactory-gate" "$top/../macvm/macvm-gate"; do
+for g in "$top/../macfactory/macfactory-gate" "$main/../macfactory/macfactory-gate" \
+         "$top/../macvm/macvm-gate" "$main/../macvm/macvm-gate"; do
   [ -n "$gate" ] || { [ -x "$g" ] && gate="$g"; }
 done
 if [ -z "$gate" ] || [ ! -x "$gate" ]; then
