@@ -180,6 +180,18 @@ one-line title plate in the banner's colors. `RETRO_BANNER_ROWS=<n>` overrides
 the measured height; `RETRO_BANNER_ROWS=0` always draws the full art. The
 shipped compact banners are built by `tools/banner-shrink` (see below).
 
+**Banner background.** A banner's `#: bg` line names the color of the band
+behind the art. A terminal draws a painted cell as a solid color, so on a theme
+with a translucent or blurred background the band would show as a darker slab.
+To avoid that, `retro-banner` leaves the band unpainted when the window is
+already wearing the banner's own theme: it compares `#: bg` with the theme
+background of the machine named in `RETRO_MACHINE`, and if they are equal the
+art sits directly on the window. In any other window the band is painted, so a
+pale banner stays readable on a dark screen. Output that is piped or captured
+is always painted. `RETRO_BANNER_BG=paint` or `inherit` (or `--bg=`) forces
+one or the other. A banner whose band is meant to differ from its theme, such
+as the Nostromo's red plate, is always painted.
+
 **Banner-art generators.** Two tools produce banner-ready glyph art:
 
 ```bash

@@ -132,6 +132,63 @@ class BannerEnvelopeTests(unittest.TestCase):
                 self.assertEqual(render(key, rows=MAX_ROWS + 1, color=True),
                                  render(key + ".small", color=True))
 
+    def test_banner_band_matches_its_theme_background(self):
+        # The band is left unpainted only when `#: bg` equals the theme
+        # background, so a banner that drifts from its theme silently goes back
+        # to an opaque slab on translucent themes. Any difference must be
+        # declared here with its reason.
+        declared = {
+            "nostromo": "film-accurate red registration plate on a readable ground",
+            "weyland": "unexplained since bdf10fd; align or keep, then update this note",
+        }
+        drifted = []
+        for path in sorted((ROOT / "banners").glob("*.txt")):
+            key = path.name[:-len(".txt")]
+            machine = key[:-len(".small")] if key.endswith(".small") else key
+            spec, _ = rb.parse(str(path))
+            theme = rb.palette_field("BG", machine)
+            if not spec or not spec["bg"] or not theme:
+                continue
+            if spec["bg"].lower() != theme.lower() and machine not in declared:
+                drifted.append(f"{path.name}: bg {spec['bg']} != theme {theme}")
+        self.assertEqual([], drifted, f"banner band differs from theme background: {drifted}")
+
+    def _paints(self, banner, machine, tty=True, mode=""):
+        from unittest import mock
+        spec, _ = rb.parse(str(ROOT / "banners" / f"{banner}.txt"))
+        env = {"RETRO_MACHINE": machine, "RETRO_BANNER_BG": mode}
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(rb.sys, "stdout", mock.Mock(isatty=lambda: tty)):
+            return rb.paints_band(spec["bg"])
+
+    def test_band_is_painted_unless_the_window_wears_the_banner_theme(self):
+        self.assertFalse(self._paints("muthur", "muthur"))            # own theme: inherit
+        self.assertTrue(self._paints("muthur", "hal"))                # another theme: paint
+        self.assertTrue(self._paints("muthur", ""))                   # unknown window: paint
+        self.assertTrue(self._paints("muthur", "muthur", tty=False))  # captured: paint
+        self.assertTrue(self._paints("muthur", "muthur", mode="paint"))
+        self.assertFalse(self._paints("muthur", "hal", mode="inherit"))
+        # A deliberate plate never matches its theme, so it stays painted.
+        self.assertTrue(self._paints("nostromo", "nostromocrt"))
+        self.assertTrue(self._paints("nostromo", "nostromo"))
+
+    def test_inherited_band_keeps_the_painted_geometry(self):
+        # Same rows either way, and no background escape at all when inheriting.
+        import contextlib
+
+        def draw(key, mode):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rb.render(key, color=True, bg_mode=mode)
+            return buf.getvalue().split("\n")
+
+        for key in ("muthur", "plan9", "hal"):
+            with self.subTest(machine=key):
+                painted, inherited = draw(key, "paint"), draw(key, "inherit")
+                self.assertEqual(len(painted), len(inherited))
+                self.assertIn("\x1b[48;2;", "".join(painted))
+                self.assertNotIn("\x1b[48;", "".join(inherited))
+
     def test_compact_banners_match_their_recipes(self):
         # Edit a full banner and its .small.txt goes stale silently. Regenerate
         # with `tools/banner-shrink --write`; a hand-drawn .small.txt should

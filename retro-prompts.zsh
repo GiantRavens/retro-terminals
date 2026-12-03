@@ -114,11 +114,14 @@ _retro_reset_palette() {
 _retro_boot() {
   local key="$1"
   retro "$key"
+  # The window now wears $key's background, whatever machine it was launched
+  # as. Say so for this one presentation, so the banner can sit on the window's
+  # real background instead of painting an opaque band over it.
   if [[ -x "$_RETRO_DIR/tools/retro-boot" ]]; then
-    "$_RETRO_DIR/tools/retro-boot" "$key"
+    RETRO_MACHINE="$key" "$_RETRO_DIR/tools/retro-boot" "$key"
   else
     [[ -x "$_RETRO_DIR/tools/retro-banner" ]] && \
-      "$_RETRO_DIR/tools/retro-banner" "$key" 2>/dev/null
+      RETRO_MACHINE="$key" "$_RETRO_DIR/tools/retro-banner" "$key" 2>/dev/null
     _retro_spec_line "$key"
     _retro_press_enter
   fi

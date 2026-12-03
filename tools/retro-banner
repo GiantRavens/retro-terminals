@@ -33,6 +33,17 @@ that's also how hand-colored .ans files behave.
     tools/retro-banner hal            # render HAL in color
     tools/retro-banner --list
     tools/retro-banner hal --no-color # shape only, to check alignment
+    tools/retro-banner hal --bg=paint # force the painted band (or inherit)
+
+Background: `#: bg` is the band color, but a painted cell is opaque, so it
+shows as a slab on any theme that draws its own background translucent,
+blurred or through a CRT shader. So the band is painted only where it is
+needed. When the banner prints straight to a terminal that is wearing the
+banner's own theme ($RETRO_MACHINE names a machine whose theme background
+equals `#: bg`), the band is left unpainted and the art sits on the window's
+real background. Anywhere else the band is painted, which keeps a pale banner
+readable in a dark window. Captured output always gets the painted band.
+RETRO_BANNER_BG=paint|inherit (or --bg=paint|inherit) forces either one.
 
 Height: art taller than the window scrolls its own top off before anyone sees
 it. When printing straight to a terminal, the renderer measures the window and
@@ -168,15 +179,39 @@ def height(spec, art, color=True):
     return len(art) + 2 + (2 if color and spec["bg"] else 0)
 
 
-def machine_title(key):
-    """Display name from the generated palette file, else the key itself."""
+def palette_field(field, key):
+    """One value from the generated palette file (NAME, BG, ...), or None."""
     palettes = os.path.join(HERE, os.pardir, "retro-palettes.zsh")
     try:
         with open(palettes, encoding="utf-8") as f:
-            m = re.search(rf"_RETRO_NAME\[{re.escape(key)}\]='([^']*)'", f.read())
+            m = re.search(rf"_RETRO_{field}\[{re.escape(key)}\]='?([^';\n]*)", f.read())
     except OSError:
         m = None
-    return m.group(1) if m else key.upper()
+    return m.group(1) if m else None
+
+
+def machine_title(key):
+    """Display name from the generated palette file, else the key itself."""
+    return palette_field("NAME", key) or key.upper()
+
+
+def paints_band(spec_bg, mode=None):
+    """True to paint `#: bg` as an opaque band, False to leave the cells on
+    the window's own background.
+
+    Inheriting is only safe when the window is known to have the banner's
+    background already: output goes straight to a terminal, and the machine
+    that terminal is wearing has a theme background equal to `#: bg`. A banner
+    whose band is a deliberate plate (Nostromo's red) never matches, so it
+    stays painted."""
+    mode = (mode or os.environ.get("RETRO_BANNER_BG", "")).strip().lower() or "auto"
+    if mode in ("paint", "inherit"):
+        return mode == "paint"
+    if not sys.stdout.isatty():
+        return True
+    machine = os.environ.get("RETRO_MACHINE", "").strip().lower()
+    theme_bg = palette_field("BG", machine) if machine else None
+    return not (theme_bg and theme_bg.lower() == spec_bg.lower())
 
 
 def fit(name, spec, art, rows, color=True):
@@ -196,7 +231,7 @@ def fit(name, spec, art, rows, color=True):
     return tspec, [f"  {title}  "]
 
 
-def render(name, color=True, rows=None):
+def render(name, color=True, rows=None, bg_mode=None):
     """Draw the banner. rows=None measures the window (see module docstring)."""
     path = find_banner(name)
     if not path:
@@ -206,16 +241,25 @@ def render(name, color=True, rows=None):
         print("\n" + "\n".join(art).rstrip("\n") + "\n")
         return
     width = max((len(l) for l in art), default=0) + 3
-    band = bg(spec["bg"]) if (color and spec["bg"]) else ""
+    banded = bool(color and spec["bg"])  # band rows exist; height() counts them
+    band = bg(spec["bg"]) if banded and paints_band(spec["bg"], bg_mode) else ""
     print()
     if band:
         print(band + " " * (width + 1) + RESET)
+    elif banded:
+        print()  # same rows as the painted band, on the window's background
     for n, l in enumerate(art, 1):
-        body = paint(l, n, spec, color) + (RESET + band if band else "")
-        pad = " " * (width - len(l))
-        print((band + " " if band else " ") + body + pad + (RESET if band else ""))
+        if band:
+            print(band + " " + paint(l, n, spec, color) + RESET + band
+                  + " " * (width - len(l)) + RESET)
+        elif banded:
+            print(" " + paint(l, n, spec, color) + RESET)
+        else:
+            print(" " + paint(l, n, spec, color) + " " * (width - len(l)))
     if band:
         print(band + " " * (width + 1) + RESET)
+    elif banded:
+        print()
     print()
 
 
@@ -233,11 +277,14 @@ def main():
     args = sys.argv[1:]
     color = "--no-color" not in args
     names = [a for a in args if not a.startswith("-")]
+    bg_mode = next((a.split("=", 1)[1] for a in args if a.startswith("--bg=")), None)
+    if bg_mode not in (None, "auto", "paint", "inherit"):
+        sys.exit("retro-banner: --bg must be auto, paint or inherit")
     if not names or "--list" in args:
         list_banners()
         if not names:
             return
-    render(names[0], color=color)
+    render(names[0], color=color, bg_mode=bg_mode)
 
 
 if __name__ == "__main__":
