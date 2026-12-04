@@ -8,6 +8,14 @@ and why they were made.
 
 ## December 3, 2026
 
+### The README explains how to install and update
+
+The Quick start section now begins by downloading the project with
+`git clone`; before, it assumed you already had a copy. A new Updating
+section explains that updating means running `git pull` in that copy, then
+rebuilding the profiles so that any color or font changes reach iTerm2 and
+Ghostty.
+
 ### Boot banners sit on the window's own background
 
 Each machine's boot banner is drawn on a band of color, set by the `#: bg`

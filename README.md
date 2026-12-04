@@ -29,7 +29,12 @@ Palette swatches, fonts, and which machines boot with logo art:
 
 ## Quick start
 
+Retro Terminals runs from its own folder, so the first step is to download
+that folder with git. Everything after that is run from inside it.
+
 ```bash
+git clone https://github.com/GiantRavens/retro-terminals.git
+cd retro-terminals
 tools/retro-preflight        # optional: check this Mac first; changes nothing
 ./install.sh                 # iTerm2: fetch fonts + build all 47 profiles (hot-loads live)
 python3 build_ghostty.py     # Ghostty: themes, configs, and the real CRT shader
@@ -41,6 +46,28 @@ tools/retro-default --install-login --terminal ghostty  # optional Ghostty login
 
 Then in iTerm2 press **⌘O** and filter by pack (`retro` / `sci-fi` /
 `aesthetic` / `corpo`).
+
+## Updating
+
+Your terminals use the files in the folder you cloned, so updating means
+bringing that folder up to date. From inside it, run:
+
+```bash
+git pull
+./install.sh --no-fonts      # iTerm2: rebuild the profiles
+python3 build_ghostty.py     # Ghostty: rebuild the themes and configs
+```
+
+`git pull` downloads the latest version. Some changes, such as a fix to a boot
+banner, take effect from that step alone. Others change the colors or fonts
+of the profiles themselves, and those reach iTerm2 and Ghostty only when the
+profiles are rebuilt. The two build steps are safe to run every time: they
+update your existing profiles in place, so you never end up with duplicates.
+Leave out the build step for a terminal you don't use. Open a new terminal
+window afterward, because a window that is already open keeps the version it
+started with.
+
+[CHANGELOG.md](CHANGELOG.md) describes what changed in each update and why.
 
 ## Choose your iTerm2 default visually
 
