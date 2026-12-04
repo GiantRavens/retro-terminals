@@ -6,7 +6,17 @@ import plistlib
 from pathlib import Path
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[2]
+def install_root():
+    """RETRO_HOME (Homebrew's stable opt/ path) when it names a real install,
+    else this checkout: the wrapper written below must not point at a version
+    folder that the next upgrade deletes."""
+    env = os.environ.get('RETRO_HOME', '')
+    if env and (Path(env) / 'retro-prompts.zsh').is_file():
+        return Path(env)
+    return Path(__file__).resolve().parents[2]
+
+
+ROOT = install_root()
 # Backups live outside every folder an app scans: iTerm2 lists everything under
 # Scripts in its menu, and LaunchAgents is read by launchd at login.
 BACKUPS = Path.home() / 'Library/Application Support/retro-terminals/backups'

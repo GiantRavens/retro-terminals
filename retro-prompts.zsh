@@ -223,6 +223,8 @@ retro() {
     print -r -- "  ${(k)_RETRO_PROMPTS}"
     print -r -- "  retro random   (surprise me here: colors + prompt + banner)"
     print -r -- "  retro launch [group]  (new window, random machine, its own font)"
+    print -r -- "  retro update   (get the latest version, rebuild what changed)"
+    print -r -- "  retro version  (which version, and how it was installed)"
     print -r -- "  retro off      (restore your normal prompt and colors)"
     return 0
   fi
@@ -244,6 +246,12 @@ retro() {
       print -r -- "retro: tools/retro-random missing from $_RETRO_DIR"
       return 1
     fi
+    return
+  fi
+
+  # update / version: the install's own tool knows git from Homebrew.
+  if [[ "$name" == update || "$name" == version ]]; then
+    "$_RETRO_DIR/tools/retro-terminals" "$name" "${@:2}"
     return
   fi
 
@@ -305,7 +313,7 @@ retro-studio() {
 retro-crt() { _retro_open "$_RETRO_DIR/crt-playground.html"; }
 
 # tab-completion: `retro <TAB>` lists the machines
-_retro() { compadd random off ${(k)_RETRO_PROMPTS} ${(k)_RETRO_BG}; }
+_retro() { compadd random off launch update version ${(k)_RETRO_PROMPTS} ${(k)_RETRO_BG}; }
 compdef _retro retro 2>/dev/null
 
 # tiny quality-of-life: `retro?` -> help

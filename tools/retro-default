@@ -132,10 +132,19 @@ def set_iterm2(profile: dict) -> None:
 
 # ---------------------------------------------------------------- login agent
 
+def agent_script() -> Path:
+    """This script by its stable path: RETRO_HOME (Homebrew's opt/ path) when
+    set, because the resolved path is a version folder an upgrade deletes."""
+    env = os.environ.get("RETRO_HOME", "")
+    if env and (Path(env) / "tools/retro-default").is_file():
+        return Path(env) / "tools/retro-default"
+    return Path(__file__).resolve()
+
+
 def agent_plist(args: list[str]) -> dict:
     return {
         "Label": AGENT_LABEL,
-        "ProgramArguments": [sys.executable, str(Path(__file__).resolve()), *args],
+        "ProgramArguments": [sys.executable, str(agent_script()), *args],
         "RunAtLoad": True,
         "StandardOutPath": str(HOME / "Library/Logs/retro-default.log"),
         "StandardErrorPath": str(HOME / "Library/Logs/retro-default.log"),

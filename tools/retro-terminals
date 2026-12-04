@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""retro-terminals - set up, update and rebuild an install, whichever way it came.
+
+Retro Terminals reaches a computer one of two ways: a git clone, or Homebrew.
+Either way the files sit in one folder, and the terminals are set up from
+that folder. This command knows which kind of install it is running in and
+does the right thing for each.
+
+    retro-terminals setup     # first-time setup: profiles, themes, fonts, shell
+    retro-terminals update    # get the latest version, then rebuild what changed
+    retro-terminals rebuild   # rebuild what changed since the last build
+    retro-terminals rebuild --dry-run   # say what would be rebuilt, change nothing
+    retro-terminals version   # print the version and the kind of install
+
+`retro update` in the shell runs `retro-terminals update`.
+
+What gets built depends on what is on the computer:
+
+  iTerm2   (macOS only) install.sh: fonts, the 47 profiles, shell wiring
+  Ghostty  build_ghostty.py: themes, per-machine configs, the CRT shader
+
+setup builds every terminal it finds; --iterm or --ghostty picks one.
+
+How update decides what to rebuild: after every successful build this command
+records a fingerprint of that build's inputs (the build scripts, fonts,
+shaders, your fonts.local, and the install's own path) in
+~/.config/retro-terminals/build-state.json. A rebuild runs only when the
+fingerprint has changed, or when a terminal that was set up has no record yet.
+Each run says what it rebuilt and why. --force rebuilds regardless.
+
+The install's path is part of the fingerprint because the profiles and the
+~/.zshrc block contain it: moving from a git clone to Homebrew, or the other
+way, must rewrite them. Under Homebrew the path is RETRO_HOME, the stable
+opt/ folder, which an upgrade keeps in place.
+
+Exit status is 0 on success and 1 when something failed; the failing step's
+own output says why.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+STATE_FILE = HOME / ".config/retro-terminals/build-state.json"
+FONTS_LOCAL = HOME / ".config/retro-terminals/fonts.local"
+ITERM_LIVE = HOME / "Library/Application Support/iTerm2/DynamicProfiles"
+ITERM_FILES = ("retro-terminals.json", "fictional-terminals.json",
+               "aesthetic-terminals.json", "corpo-terminals.json")
+GHOSTTY_DIR = HOME / ".config/ghostty/retro"
+FORMULA = "giantravens/tap/retro-terminals"
+ZSH_BLOCK = "# >>> retro-terminals (managed by install.sh"
+
+# Inputs whose change means the built files are out of date, per target.
+INPUTS = {
+    "iterm": ["build_profiles.py", "crt-bezel.png", "fonts"],
+    "ghostty": ["build_ghostty.py", "build_profiles.py", "shaders"],
+}
+
+
+def install_root() -> Path:
+    """RETRO_HOME when it names a real install (Homebrew sets it), else the
+    folder this script lives in."""
+    env = os.environ.get("RETRO_HOME", "")
+    if env and (Path(env) / "retro-prompts.zsh").is_file():
+        return Path(env)
+    return Path(__file__).resolve().parents[1]
+
+
+ROOT = install_root()
+
+
+def install_kind(root: Path = None) -> str:
+    """'brew', 'git', or 'copy' (a download with no way to update itself)."""
+    root = root or ROOT
+    if os.environ.get("RETRO_INSTALL") == "brew":
+        return "brew"
+    if (root / ".git").exists():
+        return "git"
+    return "copy"
+
+
+def version(root: Path = None) -> str:
+    try:
+        return ((root or ROOT) / "VERSION").read_text().strip()
+    except OSError:
+        return "unknown"
+
+
+def say(msg=""):
+    print(msg, flush=True)
+
+
+# ------------------------------------------------------------------ targets
+
+def has_iterm() -> bool:
+    return sys.platform == "darwin" and any(
+        Path(p).is_dir() for p in ("/Applications/iTerm.app", str(HOME / "Applications/iTerm.app")))
+
+
+def has_ghostty() -> bool:
+    if shutil.which("ghostty"):
+        return True
+    return sys.platform == "darwin" and any(
+        Path(p).is_dir() for p in ("/Applications/Ghostty.app", str(HOME / "Applications/Ghostty.app")))
+
+
+def iterm_set_up() -> bool:
+    return any((ITERM_LIVE / f).is_file() for f in ITERM_FILES)
+
+
+def ghostty_set_up() -> bool:
+    return GHOSTTY_DIR.is_dir()
+
+
+def fingerprint(target: str, root: Path = None) -> str:
+    """sha256 over the target's inputs, your fonts.local and the install path."""
+    root = root or ROOT
+    h = hashlib.sha256()
+    h.update(f"root={root}\n".encode())
+    for rel in INPUTS[target]:
+        p = root / rel
+        files = sorted(f for f in p.rglob("*") if f.is_file()) if p.is_dir() else [p]
+        for f in files:
+            if "__pycache__" in f.parts or f.name == ".DS_Store":
+                continue
+            h.update(f"{f.relative_to(root)}\n".encode())
+            h.update(f.read_bytes() if f.is_file() else b"<missing>")
+    h.update(b"fonts.local\n")
+    h.update(FONTS_LOCAL.read_bytes() if FONTS_LOCAL.is_file() else b"<none>")
+    return h.hexdigest()
+
+
+def load_state() -> dict:
+    try:
+        return json.loads(STATE_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state: dict):
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n")
+    os.replace(tmp, STATE_FILE)
+
+
+def why_rebuild(target: str, state: dict, force: bool = False):
+    """The reason this target needs a rebuild, or None when it is current."""
+    if force:
+        return "asked to rebuild (--force)"
+    rec = state.get(target)
+    if not rec:
+        return "no record of an earlier build"
+    if rec.get("root") != str(ROOT):
+        return f"the install moved ({rec.get('root')} -> {ROOT})"
+    if rec.get("fingerprint") != fingerprint(target):
+        return "its build inputs changed"
+    return None
+
+
+def run(cmd, **kw) -> bool:
+    env = dict(os.environ, RETRO_HOME=str(ROOT))
+    return subprocess.run(cmd, cwd=ROOT, env=env, **kw).returncode == 0
+
+
+def zsh_block_present() -> bool:
+    rc = Path(os.environ.get("ZDOTDIR", HOME)) / ".zshrc"
+    try:
+        return ZSH_BLOCK in rc.read_text(errors="replace")
+    except OSError:
+        return False
+
+
+def build(target: str, *, fonts=True, shell=True, verify=True) -> bool:
+    if target == "iterm":
+        cmd = ["bash", str(ROOT / "install.sh")]
+        cmd += [] if fonts else ["--no-fonts"]
+        cmd += [] if shell else ["--no-shell"]
+        cmd += [] if verify else ["--no-verify"]
+        return run(cmd)
+    return run([sys.executable, str(ROOT / "build_ghostty.py")])
+
+
+def record(state: dict, target: str):
+    state[target] = {"fingerprint": fingerprint(target), "root": str(ROOT),
+                     "version": version(), "built_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+
+
+# ----------------------------------------------------------------- commands
+
+def cmd_setup(args) -> int:
+    want = {"iterm": "--iterm" in args, "ghostty": "--ghostty" in args}
+    if not any(want.values()):
+        want = {"iterm": has_iterm(), "ghostty": has_ghostty()}
+    say(f"retro-terminals {version()} ({install_kind()} install at {ROOT})")
+    if want["iterm"] and sys.platform != "darwin":
+        say("iTerm2 is macOS-only; skipping it.")
+        want["iterm"] = False
+    if not any(want.values()):
+        say("Found neither iTerm2 nor Ghostty. Install one, then run: retro-terminals setup")
+        return 1
+    state, failed = load_state(), []
+    for target in ("iterm", "ghostty"):
+        if not want[target]:
+            continue
+        say(f"\n=== Setting up {'iTerm2' if target == 'iterm' else 'Ghostty'} ===")
+        ok = build(target, fonts="--no-fonts" not in args, shell="--no-shell" not in args,
+                   verify="--no-verify" not in args)
+        if ok:
+            record(state, target)
+        else:
+            failed.append(target)
+    # The iTerm2 installer wires the shell; a Ghostty-only setup does it here.
+    if not want["iterm"] and "--no-shell" not in args:
+        if not run([sys.executable, str(ROOT / "tools/retro-shell-setup")]):
+            failed.append("shell")
+    save_state(state)
+    if failed:
+        say(f"\nSetup finished with problems in: {', '.join(failed)} (see above).")
+        return 1
+    say("\nDone. Open a new terminal window to use it. Later, update with: retro update")
+    return 0
+
+
+def cmd_rebuild(args) -> int:
+    force, dry = "--force" in args, "--dry-run" in args
+    state = load_state()
+    targets = [t for t, present in (("iterm", iterm_set_up()), ("ghostty", ghostty_set_up())) if present]
+    if not targets:
+        say("Nothing is set up yet, so there is nothing to rebuild. Run: retro-terminals setup")
+        return 0
+    failed = []
+    for target in targets:
+        name = "iTerm2" if target == "iterm" else "Ghostty"
+        reason = why_rebuild(target, state, force)
+        if not reason:
+            say(f"{name}: up to date, nothing to rebuild.")
+            continue
+        if dry:
+            say(f"{name}: would rebuild, because {reason}.")
+            continue
+        say(f"\n=== Rebuilding {name}: {reason} ===")
+        # Rewrite the ~/.zshrc block only if this tool manages one, so an
+        # update never adds shell wiring someone chose to do by hand.
+        if build(target, shell=zsh_block_present(), verify=False):
+            record(state, target)
+            save_state(state)
+        else:
+            failed.append(name)
+    if failed:
+        say(f"\nRebuild failed for: {', '.join(failed)} (see above).")
+        return 1
+    return 0
+
+
+def cmd_update(args) -> int:
+    kind, before = install_kind(), version()
+    say(f"retro-terminals {before} ({kind} install at {ROOT})")
+    if kind == "git":
+        say("Getting the latest version with git pull ...")
+        if not run(["git", "pull", "--ff-only"]):
+            say("\ngit pull did not finish, so nothing was rebuilt. If it reports local\n"
+                "changes, commit or set them aside, then run: retro update")
+            return 1
+    elif kind == "brew":
+        brew = shutil.which("brew")
+        if not brew:
+            say("This is a Homebrew install, but brew is not on PATH.")
+            return 1
+        say(f"Getting the latest version with brew upgrade {FORMULA} ...")
+        r = subprocess.run([brew, "upgrade", FORMULA])
+        if r.returncode != 0:
+            say("\nbrew upgrade did not finish, so nothing was rebuilt.")
+            return 1
+    else:
+        say("This copy was not installed with git or Homebrew, so it cannot update\n"
+            "itself. Install with Homebrew (brew install giantravens/tap/retro-terminals)\n"
+            "or git (see README.md), then run: retro-terminals setup")
+        return 1
+    after = version()
+    say(f"Version {before} -> {after}." if after != before else f"Already at version {after}.")
+    # Rebuild with the NEW code: the update may have changed this script too.
+    script = ROOT / "tools/retro-terminals"
+    os.execv(sys.executable, [sys.executable, str(script), "rebuild", *args])
+
+
+def cmd_version(args) -> int:
+    say(f"retro-terminals {version()} ({install_kind()} install at {ROOT})")
+    return 0
+
+
+COMMANDS = {"setup": cmd_setup, "update": cmd_update, "rebuild": cmd_rebuild,
+            "version": cmd_version, "--version": cmd_version}
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv or argv[0] in ("-h", "--help", "help") or argv[0] not in COMMANDS:
+        print(__doc__.split("\n\n")[0] + "\n\n" + __doc__.split("\n\n")[2])
+        return 0 if not argv or argv[0] in ("-h", "--help", "help") else 2
+    return COMMANDS[argv[0]](argv[1:]) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

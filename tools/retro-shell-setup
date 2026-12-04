@@ -9,7 +9,7 @@ Two jobs, each planned before anything is touched:
            already source retro-prompts.zsh yourself, outside the block, the
            block leaves sourcing to you and only handles PATH. ~/.zshrc is
            backed up before every change.
-  links    ~/.local/bin/retro-{banner,boot,demo,random} -> this repo's tools.
+  links    ~/.local/bin/retro-{banner,boot,demo,random,terminals} -> this repo's tools.
            A stale link (an old checkout) is repointed; a real file is never
            overwritten, only reported.
 
@@ -28,14 +28,27 @@ import sys
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
 HOME = Path.home()
+
+
+def install_root():
+    """RETRO_HOME (Homebrew's stable opt/ path) when it names a real install,
+    else this checkout. The block and links must not point at a version folder
+    that the next upgrade deletes."""
+    env = os.environ.get("RETRO_HOME", "")
+    if env and (Path(env) / "retro-prompts.zsh").is_file():
+        return Path(env)
+    return Path(__file__).resolve().parents[1]
+
+
+REPO = install_root()
 ZDOT = Path(os.environ.get("ZDOTDIR", HOME))
 RC = ZDOT / ".zshrc"
 OTHER_RCS = [ZDOT / ".zshrc.local", ZDOT / ".zprofile", ZDOT / ".zshenv"]
 BIN = HOME / ".local/bin"
-COMMANDS = ("retro-banner", "retro-boot", "retro-demo", "retro-random")
-BACKUPS = HOME / "Library/Application Support/retro-terminals/backups"
+COMMANDS = ("retro-banner", "retro-boot", "retro-demo", "retro-random", "retro-terminals")
+BACKUPS = (HOME / "Library/Application Support/retro-terminals/backups" if sys.platform == "darwin"
+           else HOME / ".local/state/retro-terminals/backups")
 START = "# >>> retro-terminals (managed by install.sh; edit outside this block) >>>"
 END = "# <<< retro-terminals <<<"
 

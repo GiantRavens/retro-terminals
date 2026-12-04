@@ -29,45 +29,64 @@ Palette swatches, fonts, and which machines boot with logo art:
 
 ## Quick start
 
-Retro Terminals runs from its own folder, so the first step is to download
-that folder with git. Everything after that is run from inside it.
+Retro Terminals lives in one folder on your computer, and your terminals are
+set up from that folder. You can get the folder with Homebrew or with git.
+Either way, one command then sets up every terminal it finds: iTerm2, Ghostty
+or both.
+
+**On a Mac with Homebrew** (the simplest way):
+
+```bash
+brew install giantravens/tap/retro-terminals
+retro-terminals setup
+```
+
+**With git**, on a Mac or on Linux:
 
 ```bash
 git clone https://github.com/GiantRavens/retro-terminals.git
 cd retro-terminals
-tools/retro-preflight        # optional: check this Mac first; changes nothing
-./install.sh                 # iTerm2: fetch fonts + build all 47 profiles (hot-loads live)
-python3 build_ghostty.py     # Ghostty: themes, configs, and the real CRT shader
-tools/retro-demo             # tour them as real terminal windows
-tools/retro-random           # or just wear one at random
+tools/retro-terminals setup
+```
+
+Setup installs the fonts, builds the profiles, and adds a few lines to
+`~/.zshrc` so the `retro` command works in your shell. On Linux it sets up
+Ghostty and the shell prompts; the iTerm2 profiles are for macOS only. Open a
+new terminal window when it finishes, then try:
+
+```bash
+retro c64          # wear one machine in this window
+retro random       # or one at random
+retro-demo         # tour them as real terminal windows
+```
+
+In iTerm2, press **⌘O** and filter by pack (`retro` / `sci-fi` /
+`aesthetic` / `corpo`). From a git copy, these do more:
+
+```bash
+tools/retro-preflight        # check this Mac first; changes nothing
 tools/retro-default          # make a random one the DEFAULT profile (⌘N)
 tools/retro-default --install-login --terminal ghostty  # optional Ghostty login roll
 ```
 
-Then in iTerm2 press **⌘O** and filter by pack (`retro` / `sci-fi` /
-`aesthetic` / `corpo`).
+`./install.sh` and `python3 build_ghostty.py` still work on their own, if you
+want to build only one terminal's profiles.
 
 ## Updating
 
-Your terminals use the files in the folder you cloned, so updating means
-bringing that folder up to date. From inside it, run:
-
 ```bash
-git pull
-./install.sh --no-fonts      # iTerm2: rebuild the profiles
-python3 build_ghostty.py     # Ghostty: rebuild the themes and configs
+retro update
 ```
 
-`git pull` downloads the latest version. Some changes, such as a fix to a boot
-banner, take effect from that step alone. Others change the colors or fonts
-of the profiles themselves, and those reach iTerm2 and Ghostty only when the
-profiles are rebuilt. The two build steps are safe to run every time: they
-update your existing profiles in place, so you never end up with duplicates.
-Leave out the build step for a terminal you don't use. Open a new terminal
-window afterward, because a window that is already open keeps the version it
-started with.
+This brings your copy up to the latest version. It runs `brew upgrade` or
+`git pull` for you, whichever way you installed. It then rebuilds the iTerm2
+profiles or the Ghostty themes only if the update changed them, and it says
+why it rebuilt each one. Some changes, such as a fix to a boot banner, need no
+rebuild at all. Open a new terminal window afterward, because a window that is
+already open keeps the version it started with.
 
-[CHANGELOG.md](CHANGELOG.md) describes what changed in each update and why.
+`retro version` shows which version you have and how it was installed.
+[CHANGELOG.md](CHANGELOG.md) describes what changed in each version and why.
 
 ## Choose your iTerm2 default visually
 

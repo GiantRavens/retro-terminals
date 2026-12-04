@@ -129,6 +129,7 @@ Installed. In iTerm2:
 Matching shell prompts (READY. / C:\> / MU/TH/UR> ...) are wired into zsh
 unless you passed --no-shell: open a new terminal, then try  retro c64
 
-Re-run  ./install.sh --no-fonts  any time you edit a palette; it is safe to
-repeat. Undo the shell wiring with  tools/retro-shell-setup --remove
+Update later with  retro update . After editing a palette, run
+retro-terminals rebuild ; it rebuilds whatever changed and is safe to repeat.
+Undo the shell wiring with  tools/retro-shell-setup --remove
 EOF

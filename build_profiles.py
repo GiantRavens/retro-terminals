@@ -657,7 +657,17 @@ PROFILES = [
 # draws it behind the glyphs; "Blend" scales how visible it is. Applied only to
 # the "tube" machines — the ones that lived on a phosphor CRT.
 
-BEZEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crt-bezel.png")
+def install_root():
+    """The folder whose paths go INTO generated config. RETRO_HOME wins when it
+    names a real install: Homebrew sets it to its stable opt/ path, because this
+    file's own location is a version folder that an upgrade deletes."""
+    env = os.environ.get("RETRO_HOME", "")
+    if env and os.path.isfile(os.path.join(env, "retro-prompts.zsh")):
+        return env
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+BEZEL = os.path.join(install_root(), "crt-bezel.png")
 TUBES = {
     "CRT Green Phosphor", "CRT Amber Phosphor",
     "Apple II", "Commodore 64", "BBC Micro Mode 7",
@@ -1223,7 +1233,7 @@ SHELL_KEY = {
 # (RETRO_BOOT=0 opts a shell out entirely; RETRO_BOOT_THROTTLE quiets rapid
 # tab/split relaunches).
 # ---------------------------------------------------------------------------
-BOOT_CMD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "retro-boot")
+BOOT_CMD = os.path.join(install_root(), "tools", "retro-boot")
 
 
 def attach_boot_command(profiles):

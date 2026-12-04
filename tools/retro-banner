@@ -57,7 +57,9 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# realpath, not abspath: install links this script into ~/.local/bin, and the
+# banners live beside the real file, not beside the link.
+HERE = os.path.dirname(os.path.realpath(__file__))
 REPO_BANNERS = os.path.join(HERE, os.pardir, "banners")
 USER_BANNERS = os.environ.get(
     "RETRO_BANNER_DIR", os.path.expanduser("~/.config/retro-terminals/banners")

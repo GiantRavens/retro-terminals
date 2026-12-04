@@ -398,9 +398,10 @@ def check_shell(r):
           "not wired into your zsh startup files; the installer adds a marked block")
     path_dirs = os.environ.get("PATH", "").split(os.pathsep)
     local_bin = str(HOME / ".local/bin")
-    cmds = [c for c in ("retro-banner", "retro-boot", "retro-demo", "retro-random") if shutil.which(c)]
-    r.add("shell", "commands", "ok" if len(cmds) == 4 else "info",
-          f"{len(cmds)} of 4 retro commands on PATH"
+    names = ("retro-banner", "retro-boot", "retro-demo", "retro-random", "retro-terminals")
+    cmds = [c for c in names if shutil.which(c)]
+    r.add("shell", "commands", "ok" if len(cmds) == len(names) else "info",
+          f"{len(cmds)} of {len(names)} retro commands on PATH"
           + ("" if local_bin in path_dirs else f"; {local_bin} is not on PATH"))
     auto = scripts_dir() / "AutoLaunch"
     found = sorted(f.name for f in auto.iterdir()) if auto.is_dir() else []

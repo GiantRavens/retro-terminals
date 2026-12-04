@@ -1,20 +1,67 @@
 # Changelog
 
 This file records changes to retro-terminals that you would notice when using
-it. Entries are grouped by date, newest first. The project has no version
-numbers, so each entry is named by the day it was published. The full history
-of every change is in the git log; this file explains the ones that matter
-and why they were made.
+it, newest first. Each release has a version number, such as 1.0.0, and the
+date it was published. `retro version` shows which version you have. The full
+history of every change is in the git log; this file explains the ones that
+matter and why they were made.
 
-## December 3, 2026
+Version numbers follow a common convention. The last number rises for fixes,
+the middle number for new features, and the first number for changes that
+need you to do something by hand when you update.
+
+## Version 1.0.0, December 3, 2026
+
+This is the first release with a version number. It adds a Homebrew install
+and a one-command update, and it fixes how boot banners are drawn.
+
+### Install with Homebrew
+
+On a Mac with Homebrew, Retro Terminals now installs with two commands:
+
+```bash
+brew install giantravens/tap/retro-terminals
+retro-terminals setup
+```
+
+Homebrew is a common tool for installing software on a Mac. The first command
+downloads Retro Terminals into Homebrew's own folder. Homebrew may not change
+anything in your home folder, so the second command does the per-user part:
+it installs the fonts, builds the profiles for each terminal it finds (iTerm2,
+Ghostty or both), and adds a few lines to `~/.zshrc` so the `retro` command
+works in your shell. Installing with git still works as before.
+
+### Update with one command
+
+`retro update` brings your copy up to the latest version and rebuilds only
+what the update changed. It works the same way whether you installed with
+git or with Homebrew: it runs `git pull` or `brew upgrade` for you. It then
+rebuilds the iTerm2 profiles or the Ghostty themes only if their inputs
+changed, and it says why it rebuilt each one. The same tool is available as
+`retro-terminals update`, alongside `retro-terminals setup`, `rebuild` and
+`version`.
+
+### The `retro-banner` command works when installed
+
+The installer puts the `retro-banner` command in `~/.local/bin` as a link back
+to the project folder. Through that link the command looked for its banners
+in the wrong folder and found none, so `retro-banner hal` reported an unknown
+machine. It now follows the link and finds them.
+
+### Profiles keep working across Homebrew upgrades
+
+The iTerm2 profiles, the `~/.zshrc` lines and the optional login item all
+contain the path to the project folder. Homebrew keeps each version in its own
+folder and deletes old ones after an upgrade, so those paths must name the
+stable folder Homebrew provides, `/opt/homebrew/opt/retro-terminals`, never
+a particular version. The tools that write them now use that stable path,
+passed to them as `RETRO_HOME`. A git install is unaffected.
 
 ### The README explains how to install and update
 
-The Quick start section now begins by downloading the project with
-`git clone`; before, it assumed you already had a copy. A new Updating
-section explains that updating means running `git pull` in that copy, then
-rebuilding the profiles so that any color or font changes reach iTerm2 and
-Ghostty.
+The Quick start section now begins by downloading the project, with either
+Homebrew or `git clone`; before, it assumed you already had a copy. A new
+Updating section explains `retro update`, and what to do on Linux.
 
 ### Boot banners sit on the window's own background
 
