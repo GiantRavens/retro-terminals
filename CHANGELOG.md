@@ -10,6 +10,35 @@ Version numbers follow a common convention. The last number rises for fixes,
 the middle number for new features, and the first number for changes that
 need you to do something by hand when you update.
 
+## Version 1.0.2, December 3, 2026
+
+### Setup no longer closes iTerm2
+
+Running `retro-terminals setup` or `./install.sh` from inside an iTerm2 window
+closed iTerm2, along with every window in it, and stopped the setup before it
+finished. This affected versions 1.0.1 and earlier. If it happened to you,
+update and run `retro-terminals setup` again; it is safe to repeat.
+
+The cause was in the last step of the installer, which asks iTerm2 whether it
+loaded the new profiles. If iTerm2 is not running, that step starts it in the
+background, and quits it again when the check is done. To find out whether
+iTerm2 was running, it used a system tool called `pgrep`. On macOS, `pgrep`
+leaves out the programs that started it. A command typed in an iTerm2 window
+is started by iTerm2, so from there `pgrep` reported that iTerm2 was not
+running. The installer then treated the iTerm2 you were using as one it had
+started itself, and quit it.
+
+The check now reads the full list of running programs, which has no such
+exception. The installer also no longer quits iTerm2 by name. It notes which
+copies of iTerm2 are running before it starts one, and afterward it quits only
+a copy that was not there before. So even if the check were wrong again, it
+could not reach a window you are using.
+
+Earlier testing did not find this because every test started the installer
+from outside iTerm2, where `pgrep` answers correctly. A new test recreates the
+real situation, a program asking about the program that started it, and
+another test fails if any tool here looks up or quits a program by name.
+
 ## Version 1.0.1, December 3, 2026
 
 This is the first version you can install with Homebrew.

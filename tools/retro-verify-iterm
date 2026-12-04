@@ -22,7 +22,9 @@ Exit 0 verified, 1 iTerm2 answered but something is missing or wrong, 2 could
 not ask (no iTerm2, no answer, or macOS blocked the Apple event).
 """
 import json
+import os
 import plistlib
+import signal
 import subprocess
 import sys
 import time
@@ -34,8 +36,45 @@ OURS = ("retro-terminals.json", "fictional-terminals.json",
 BUNDLE = "com.googlecode.iterm2"
 
 
+def process_pids(name="iTerm2"):
+    """PIDs of every running process whose executable is called `name`.
+
+    Uses ps, never pgrep: BSD pgrep leaves out its own ancestors unless given
+    -a, so `pgrep -x iTerm2` run from a shell INSIDE iTerm2 reports nothing.
+    This script then believed it had started iTerm2 and quit it on the way
+    out, taking the user's windows and the install with it (1.0.1 and earlier;
+    every test had run from outside iTerm2)."""
+    r = subprocess.run(["ps", "-axo", "pid=,comm="], capture_output=True, text=True)
+    pids = set()
+    for line in r.stdout.splitlines():
+        pid, _, comm = line.strip().partition(" ")
+        if pid.isdigit() and os.path.basename(comm.strip()) == name:
+            pids.add(int(pid))
+    return pids
+
+
 def iterm_running():
-    return subprocess.run(["pgrep", "-x", "iTerm2"], capture_output=True).returncode == 0
+    return bool(process_pids())
+
+
+def must_start(before, env=None):
+    """True only when iTerm2 is certainly not running. Inside an iTerm2 window
+    it is running, whatever a process list says."""
+    env = os.environ if env is None else env
+    return not before and env.get("TERM_PROGRAM") != "iTerm.app"
+
+
+def quit_started(before, name="iTerm2"):
+    """Quit only the iTerm2 this script launched: PIDs that were not there
+    before. Never by name, so a wrong guess about who started iTerm2 cannot
+    reach a window someone is using. Returns the PIDs signalled."""
+    ours = process_pids(name) - set(before)
+    for pid in ours:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    return sorted(ours)
 
 
 def loaded_profiles():
@@ -58,7 +97,8 @@ def check_loaded(wait=30):
         return 1, dict(status="no-profiles", detail=f"none of our files are in {DYNAMIC}")
     if subprocess.run(["open", "-Ra", "iTerm"], capture_output=True).returncode != 0:
         return 2, dict(status="no-iterm", detail="iTerm2 is not installed")
-    started = not iterm_running()
+    before = process_pids()
+    started = must_start(before)
     t0 = time.monotonic()
     if started:
         subprocess.run(["open", "-g", "-b", BUNDLE], capture_output=True)
@@ -78,7 +118,7 @@ def check_loaded(wait=30):
         time.sleep(1)
     elapsed = round(time.monotonic() - t0, 1)
     if started:
-        subprocess.run(["killall", "-TERM", "iTerm2"], capture_output=True)
+        quit_started(before)
     res = dict(expected=len(expected), loaded=len(expected) - len(missing),
                missing=sorted(expected[g]["Name"] for g in missing), started_iterm=started,
                elapsed_s=elapsed)
