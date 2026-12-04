@@ -10,10 +10,9 @@ Version numbers follow a common convention. The last number rises for fixes,
 the middle number for new features, and the first number for changes that
 need you to do something by hand when you update.
 
-## Version 1.0.0, December 3, 2026
+## Version 1.0.1, December 3, 2026
 
-This is the first release with a version number. It adds a Homebrew install
-and a one-command update, and it fixes how boot banners are drawn.
+This is the first version you can install with Homebrew.
 
 ### Install with Homebrew
 
@@ -30,6 +29,21 @@ anything in your home folder, so the second command does the per-user part:
 it installs the fonts, builds the profiles for each terminal it finds (iTerm2,
 Ghostty or both), and adds a few lines to `~/.zshrc` so the `retro` command
 works in your shell. Installing with git still works as before.
+
+### `retro` keeps working in open windows after an update
+
+Homebrew keeps each version in its own folder and removes the old one after an
+upgrade. The shell used to remember the version folder it was started from, so
+after `retro update` the `retro` command failed in windows that were already
+open. It now remembers Homebrew's stable folder, which an upgrade keeps in
+place. For the same reason, `retro update` now recognizes a Homebrew install
+even when it is run from inside a version folder.
+
+## Version 1.0.0, December 3, 2026
+
+This is the first release with a version number. It adds a one-command update,
+prepares the tools for a Homebrew install, and fixes how boot banners are
+drawn.
 
 ### Update with one command
 

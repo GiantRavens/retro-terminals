@@ -62,13 +62,23 @@ INPUTS = {
 }
 
 
+BREW_MARKER = ".brew-home"  # written by the Homebrew formula: its stable opt/ path
+
+
 def install_root() -> Path:
-    """RETRO_HOME when it names a real install (Homebrew sets it), else the
+    """The install's stable folder. RETRO_HOME when it names a real install
+    (the Homebrew wrapper sets it); else the path in the formula's marker, for
+    when the shell runs this script straight from a version folder; else the
     folder this script lives in."""
     env = os.environ.get("RETRO_HOME", "")
     if env and (Path(env) / "retro-prompts.zsh").is_file():
         return Path(env)
-    return Path(__file__).resolve().parents[1]
+    here = Path(__file__).resolve().parents[1]
+    try:
+        marked = Path((here / BREW_MARKER).read_text().strip())
+    except OSError:
+        return here
+    return marked if (marked / "retro-prompts.zsh").is_file() else here
 
 
 ROOT = install_root()
@@ -77,7 +87,7 @@ ROOT = install_root()
 def install_kind(root: Path = None) -> str:
     """'brew', 'git', or 'copy' (a download with no way to update itself)."""
     root = root or ROOT
-    if os.environ.get("RETRO_INSTALL") == "brew":
+    if os.environ.get("RETRO_INSTALL") == "brew" or (root / BREW_MARKER).is_file():
         return "brew"
     if (root / ".git").exists():
         return "git"

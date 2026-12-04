@@ -75,6 +75,23 @@ class InstallKindTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"RETRO_INSTALL": "brew"}):
                 self.assertEqual("brew", rt.install_kind(plain))
 
+    def test_brew_marker_names_the_stable_root(self):
+        # `retro update` from the shell runs the script out of the Cellar
+        # version folder with no RETRO_HOME; the marker must still lead home.
+        with tempfile.TemporaryDirectory() as d:
+            # As Homebrew lays it out: opt/ is a link to the version folder.
+            cellar = fake_install(Path(d) / "Cellar" / "1.0.1")
+            opt = Path(d) / "opt"
+            opt.symlink_to(cellar)
+            (cellar / "tools").mkdir()
+            script = cellar / "tools" / "retro-terminals"
+            script.write_bytes((ROOT / "tools" / "retro-terminals").read_bytes())
+            (cellar / ".brew-home").write_text(f"{opt}\n")
+            env = {k: v for k, v in os.environ.items() if k not in ("RETRO_HOME", "RETRO_INSTALL")}
+            out = subprocess.run([sys.executable, str(script), "version"], env=env,
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertIn(f"brew install at {opt}", out)
+
     def test_retro_home_wins_only_when_it_is_an_install(self):
         with tempfile.TemporaryDirectory() as d:
             inst = fake_install(Path(d) / "opt")
