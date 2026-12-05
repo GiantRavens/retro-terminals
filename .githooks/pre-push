@@ -2,6 +2,10 @@
 # Before push: run ci/macos-test.sh (both tiers) in a throwaway clean-Mac VM,
 # on the exact commits being pushed, through macfactory-gate
 # (https://github.com/GiantRavens/macfactory). Bypass on purpose: git push --no-verify
+# relnote: remind about a missing release note before a push (.githooks/relnote-check).
+# It warns and lets the push go, unless RELNOTE_REQUIRED=1.
+relnote_check="$(git rev-parse --show-toplevel)/.githooks/relnote-check"
+if [ -f "$relnote_check" ]; then sh "$relnote_check" </dev/null || exit 1; fi
 top="$(git rev-parse --show-toplevel)"
 # Inside a linked worktree, --show-toplevel is the worktree folder, so "next to
 # this repo" must also mean next to the main checkout: the parent of the
