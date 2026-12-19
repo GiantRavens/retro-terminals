@@ -20,6 +20,9 @@ File format — an optional header of `#:` directives, then the art verbatim:
     #: frame 804040              color for box-drawing frame glyphs
     #: paint FFD24A ●            paint these glyphs this color (first match wins)
     #: line 4 E02020             paint entire art line 4 (1-based) — for stripes
+    #: box 2-7 3-14 C81D02       paint art lines 2-7, columns 3-14 (1-based,
+                                 inclusive): colours one shape in a picture
+                                 that shares its glyphs with others
     #: block 91493E R            draw these key glyphs as SOLID cells of this
                                  colour (pixel art; see "Blocks" below)
     #: title Apple ][            name on the one-line plate used when the art
@@ -120,7 +123,7 @@ def parse(path):
     has no `#:` header — the caller prints it verbatim."""
     with open(path, encoding="utf-8") as f:
         raw = f.read().splitlines()
-    spec = {"bg": None, "base": None, "frame": None, "rules": [], "lines": {},
+    spec = {"bg": None, "base": None, "frame": None, "rules": [], "lines": {}, "boxes": [],
             "blocks": []}
     seen_header = False
     i = 0
@@ -140,6 +143,10 @@ def parse(path):
             spec["blocks"].append((set(parts[2].replace(" ", "")), parts[1]))
         elif kind == "line" and len(parts) >= 3:
             spec["lines"][int(parts[1])] = parts[2]
+        elif kind == "box" and len(parts) >= 3 and len(parts[2].split()) == 2:
+            cols, hexc = parts[2].split()
+            (r0, _, r1), (c0, _, c1) = parts[1].partition("-"), cols.partition("-")
+            spec["boxes"].append((int(r0), int(r1 or r0), int(c0), int(c1 or c0), hexc))
         elif kind == "title" and len(parts) >= 2:
             spec["title"] = ln[2:].strip()[len("title"):].strip()
     else:
@@ -165,7 +172,9 @@ def paint(line, lineno, spec, color, band=""):
     blocks = spec.get("blocks") or []
     out = []
     filled = None          # colour of the block run in progress, if any
-    for ch in line:
+    boxes = [(c0, c1, hx) for r0, r1, c0, c1, hx in spec.get("boxes") or []
+             if r0 <= lineno <= r1]
+    for col, ch in enumerate(line, 1):
         hit = next((hx for chars, hx in blocks if ch in chars), None)
         if hit:
             if hit != filled:
@@ -185,7 +194,10 @@ def paint(line, lineno, spec, color, band=""):
         if ch == " ":
             out.append(ch)
             continue
-        if row:
+        box = next((hx for c0, c1, hx in boxes if c0 <= col <= c1), None)
+        if box:
+            c = box
+        elif row:
             c = row
         elif any(ch in chars for chars, _ in spec["rules"]):
             c = next(hx for chars, hx in spec["rules"] if ch in chars)

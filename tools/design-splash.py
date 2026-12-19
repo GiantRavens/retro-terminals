@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """design-splash.py -- draw the Design pack's boot splashes as pixel art.
 
-The four Design machines (Braun ET 66, Braun AB 1, Taliesin, Coonley
-Playhouse) boot with pictures, not ASCII line art: a calculator keypad, a
-clock face, a field of concrete textile blocks, an art-glass window. Pictures
+Three Design machines (Braun ET 66, Braun AB 1, Taliesin) boot with
+pictures, not ASCII line art: a calculator keypad, a clock face, a field of
+concrete textile blocks. (Coonley Playhouse is a braille logotype drawn by
+tools/coonley-logo.py; its block-art window read as too abstract.) Pictures
 like these are geometry (circles, hands, tiles), so they are drawn here from
 shapes and written out as ordinary banner files, which stay plain data that
 anyone can edit by hand afterwards.
@@ -16,7 +17,7 @@ side text into a block. Two columns make one square pixel (a cell is about twice
 it is wide), so geometry here works in "pixel units": x = column / 2,
 y = row, and a circle of radius r is r tall and 2r columns wide.
 
-    python3 tools/design-splash.py            # rewrite all four banners
+    python3 tools/design-splash.py            # rewrite all three banners
     python3 tools/design-splash.py et66       # just one
     tools/retro-banner et66 --no-color        # check the drawing as letters
 
@@ -236,49 +237,7 @@ def taliesin():
     write("taliesin", header, cv, side, 49)
 
 
-# ------------------------------------------------------- Coonley Playhouse
-
-def coonley():
-    """The playhouse window: clear glass, zinc came lines, and the balloons,
-    flags and confetti in red, blue and green."""
-    cv = Canvas(48, 17)
-    W, H = 24.0, 17.0
-    # came lines (thin dark lines in the clear glass)
-    for x in (0.0, 3.0, 23.5):
-        cv.rect("#", x, 0, x + 0.5, H)
-    for y in (0.0, 6.0, 16.0):
-        cv.rect("#", 0, y, W, y + 1)
-    cv.rect("#", 15.0, 6.0, 15.5, 16.0)
-    cv.rect("#", 3.0, 11.0, 15.0, 12.0)
-    # balloons
-    for k, x, y, r in (("@", 7.0, 3.0, 2.0), ("$", 12.5, 2.8, 1.5), ("&", 19.0, 3.3, 2.1),
-                       ("$", 7.5, 8.6, 1.7), ("@", 11.5, 9.0, 1.2),
-                       ("&", 19.5, 10.0, 1.9), ("@", 19.0, 14.0, 1.3),
-                       ("$", 10.0, 14.0, 1.4)):
-        cv.disc(k, x, y, r)
-    # strings and a flag
-    cv.rect("#", 1.25, 2.0, 1.5, 10.0)
-    cv.rect("@", 1.5, 2.0, 2.75, 4.0)
-    # confetti squares
-    for k, x, y in (("@", 16.0, 1.0), ("$", 22.0, 8.0), ("&", 5.0, 14.0),
-                    ("@", 13.5, 7.0), ("$", 21.5, 14.5), ("&", 13.0, 13.5)):
-        cv.rect(k, x, y, x + 0.5, y + 1)
-    header = [
-        "#: bg D6D7D7",
-        "#: base 3E2D26",
-        "#: block 5F544D #",
-        "#: block C81D02 @",
-        "#: block 0043A6 $",
-        "#: block 56802A &",
-        "#: title COONLEY PLAYHOUSE",
-    ]
-    side = [""] * 3 + ["COONLEY PLAYHOUSE", "Riverside, Illinois", "1912", "",
-                       "Frank Lloyd Wright", "", "clear glass, zinc cames,",
-                       "balloons, flags", "and confetti"]
-    write("coonley", header, cv, side, 50)
-
-
-SCENES = {"et66": et66, "ab1": ab1, "taliesin": taliesin, "coonley": coonley}
+SCENES = {"et66": et66, "ab1": ab1, "taliesin": taliesin}
 
 if __name__ == "__main__":
     for name in (sys.argv[1:] or SCENES):

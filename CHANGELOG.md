@@ -49,13 +49,16 @@ When you open one of the four Designers machines, it now starts with a
 picture rather than line art. Braun ET 66 shows its keypad, with the yellow
 `=` key. Braun AB 1 shows its clock face at ten past ten, with the saffron
 second hand. Taliesin shows a wall of Wright's concrete textile blocks, with
-his red square. Coonley Playhouse shows the window's balloons and confetti.
+his red square. Coonley Playhouse shows a COONLEY wordmark in fine dots,
+beside a red circle, over a line that carries the window's blue and green
+balloons.
 Each fits a standard 80 by 24 window.
 
 If you draw your own banners, a new `#: block` line in a banner file turns a
 symbol into a solid cell of colour, so you can draw pictures as well as
-letters. `tools/retro-banner` explains the format. The four pictures are
-drawn by `tools/design-splash.py`.
+letters. A `#: box` line colours a rectangle of the art, for dot pictures
+where two shapes share the same characters. `tools/retro-banner` explains both.
+The pictures are drawn by `tools/design-splash.py` and `tools/coonley-logo.py`.
 
 ### Ghostty Studio shows the Megacorps again
 
