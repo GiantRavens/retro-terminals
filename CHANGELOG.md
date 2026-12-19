@@ -45,20 +45,20 @@ folder on Neovim's runtime path, as the guide describes.
 
 ### The Designers machines start with a picture
 
-When you open one of the four Designers machines, it now starts with a
-picture rather than line art. Braun ET 66 shows its keypad, with the yellow
-`=` key. Braun AB 1 shows its clock face at ten past ten, with the saffron
-second hand. Taliesin shows a wall of Wright's concrete textile blocks, with
-his red square. Coonley Playhouse shows a COONLEY wordmark in fine dots,
-beside a red circle, over a line that carries the window's blue and green
-balloons.
-Each fits a standard 80 by 24 window.
+When you open one of the four Designers machines, it now starts with a small,
+quiet drawing in fine dots, in the style of the NeXT and Rocinante banners.
+Braun ET 66 shows its round keys, with the yellow `=`, beside an ET 66
+wordmark. Braun AB 1 shows its dial at ten past ten, with the second hand and
+the green alarm hand. Taliesin shows Wright's red square beside a TALIESIN
+wordmark, over a band of textile blocks. Coonley Playhouse shows a red circle
+beside a COONLEY wordmark, over a line that carries the window's blue and
+green balloons. Each fits a standard 80 by 24 window.
 
-If you draw your own banners, a new `#: block` line in a banner file turns a
-symbol into a solid cell of colour, so you can draw pictures as well as
-letters. A `#: box` line colours a rectangle of the art, for dot pictures
-where two shapes share the same characters. `tools/retro-banner` explains both.
-The pictures are drawn by `tools/design-splash.py` and `tools/coonley-logo.py`.
+If you draw your own banners, two new lines are available in a banner file.
+`#: box` colours a rectangle of the art, for dot pictures where two shapes
+share the same characters. `#: block` turns a symbol into a solid cell of
+colour, for blocky pixel pictures. `tools/retro-banner` explains both, and
+`tools/dot-splash.py` draws the four Designers pictures.
 
 ### Ghostty Studio shows the Megacorps again
 

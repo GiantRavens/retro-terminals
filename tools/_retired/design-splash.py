@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""design-splash.py -- draw the Design pack's boot splashes as pixel art.
+"""RETIRED 2026-12-19: superseded by tools/dot-splash.py (braille dot art).
+Kept for reference; it still runs, but its block-art scenes are no longer used.
+
+design-splash.py -- draw the Design pack's boot splashes as pixel art.
 
 Three Design machines (Braun ET 66, Braun AB 1, Taliesin) boot with
 pictures, not ASCII line art: a calculator keypad, a clock face, a field of
