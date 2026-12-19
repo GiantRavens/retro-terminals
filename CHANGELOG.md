@@ -31,6 +31,20 @@ Eaglefeather; GUIDE.md shows the one line to add.
 To try them, run `retro update`, then pick a profile tagged `design`, or run
 `retro et66` in any shell to repaint it.
 
+### The Designers machines start with a picture
+
+When you open one of the four Designers machines, it now starts with a
+picture rather than line art. Braun ET 66 shows its keypad, with the yellow
+`=` key. Braun AB 1 shows its clock face at ten past ten, with the saffron
+second hand. Taliesin shows a wall of Wright's concrete textile blocks, with
+his red square. Coonley Playhouse shows the window's balloons and confetti.
+Each fits a standard 80 by 24 window.
+
+If you draw your own banners, a new `#: block` line in a banner file turns a
+symbol into a solid cell of colour, so you can draw pictures as well as
+letters. `tools/retro-banner` explains the format. The four pictures are
+drawn by `tools/design-splash.py`.
+
 ### Ghostty Studio shows the Megacorps again
 
 A rebuilt Ghostty Studio page would have left out the Megacorps pack, because

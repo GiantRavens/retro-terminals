@@ -20,6 +20,8 @@ File format — an optional header of `#:` directives, then the art verbatim:
     #: frame 804040              color for box-drawing frame glyphs
     #: paint FFD24A ●            paint these glyphs this color (first match wins)
     #: line 4 E02020             paint entire art line 4 (1-based) — for stripes
+    #: block 91493E R            draw these key glyphs as SOLID cells of this
+                                 colour (pixel art; see "Blocks" below)
     #: title Apple ][            name on the one-line plate used when the art
                                  doesn't fit the window (default: machine name)
     (first line NOT starting with "#:" begins the art)
@@ -34,6 +36,17 @@ that's also how hand-colored .ans files behave.
     tools/retro-banner --list
     tools/retro-banner hal --no-color # shape only, to check alignment
     tools/retro-banner hal --bg=paint # force the painted band (or inherit)
+
+Blocks: a `#: block` glyph is not printed. Its cell is filled with the colour
+(a background-coloured space), so pixel art needs no special font and has no
+gaps between rows. Use symbols that occur nowhere else in the file as colour
+keys (# @ $ & * ...): the rule applies to every occurrence, so a letter key
+would also turn that letter in your text into a block. Draw two columns per pixel:
+a terminal cell is about twice as tall as it is wide, so `RR` is a square.
+With --no-color the key letters print as they are, which is how you check the
+drawing. `#: line` does not apply to block glyphs. Any other glyph written
+inside a run of block cells is printed on top of the block, in its paint or
+base colour, so `**7**` is a key with a 7 on it.
 
 Background: `#: bg` is the band color, but a painted cell is opaque, so it
 shows as a slab on any theme that draws its own background translucent,
@@ -107,7 +120,8 @@ def parse(path):
     has no `#:` header — the caller prints it verbatim."""
     with open(path, encoding="utf-8") as f:
         raw = f.read().splitlines()
-    spec = {"bg": None, "base": None, "frame": None, "rules": [], "lines": {}}
+    spec = {"bg": None, "base": None, "frame": None, "rules": [], "lines": {},
+            "blocks": []}
     seen_header = False
     i = 0
     for i, ln in enumerate(raw):
@@ -122,6 +136,8 @@ def parse(path):
             spec[kind] = parts[1]
         elif kind == "paint" and len(parts) >= 3:
             spec["rules"].append((set(parts[2].replace(" ", "")), parts[1]))
+        elif kind == "block" and len(parts) >= 3:
+            spec["blocks"].append((set(parts[2].replace(" ", "")), parts[1]))
         elif kind == "line" and len(parts) >= 3:
             spec["lines"][int(parts[1])] = parts[2]
         elif kind == "title" and len(parts) >= 2:
@@ -139,12 +155,33 @@ def parse(path):
     return spec, art
 
 
-def paint(line, lineno, spec, color):
+def paint(line, lineno, spec, color, band=""):
+    """One art line as SGR text. `band` is the background in force around the
+    art (the painted band, or "" for the window's own), restored after a run
+    of block cells so the cells after it are not filled too."""
     if not color:
         return line
     row = spec["lines"].get(lineno)
+    blocks = spec.get("blocks") or []
     out = []
+    filled = None          # colour of the block run in progress, if any
     for ch in line:
+        hit = next((hx for chars, hx in blocks if ch in chars), None)
+        if hit:
+            if hit != filled:
+                out.append(bg(hit))
+                filled = hit
+            out.append(" ")
+            continue
+        if filled and ch != " ":
+            # A glyph inside a run of block cells is a legend printed ON the
+            # block (a digit on a key): it keeps the run's background.
+            c = next((hx for chars, hx in spec["rules"] if ch in chars), None) or spec["base"]
+            out.append((fg(c) if c else "") + ch)
+            continue
+        if filled:
+            out.append(band or "\x1b[49m")
+            filled = None
         if ch == " ":
             out.append(ch)
             continue
@@ -157,6 +194,8 @@ def paint(line, lineno, spec, color):
         else:
             c = spec["base"]
         out.append((fg(c) if c else "") + ch)
+    if filled:
+        out.append(band or "\x1b[49m")
     return "".join(out)
 
 
@@ -252,7 +291,7 @@ def render(name, color=True, rows=None, bg_mode=None):
         print()  # same rows as the painted band, on the window's background
     for n, l in enumerate(art, 1):
         if band:
-            print(band + " " + paint(l, n, spec, color) + RESET + band
+            print(band + " " + paint(l, n, spec, color, band) + RESET + band
                   + " " * (width - len(l)) + RESET)
         elif banded:
             print(" " + paint(l, n, spec, color) + RESET)
