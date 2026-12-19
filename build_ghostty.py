@@ -48,12 +48,7 @@ sys.path.insert(0, HERE)
 import build_profiles as bp  # noqa: E402  (path insert must precede import)
 
 # Each pack + the tag it carries (matches build_profiles' ns.lower()).
-GROUPS = [
-    (bp.PROFILES,  "retro"),
-    (bp.FICTION,   "sci-fi"),
-    (bp.AESTHETIC, "aesthetic"),
-    (bp.CORPO,     "corpo"),
-]
+GROUPS = [(g, tag) for g, tag, *_ in bp.GROUPS]   # single source: build_profiles.GROUPS
 
 # build_profiles: UNDERLINE, VBAR, BOX = 0, 1, 2
 CURSOR = {0: "underline", 1: "bar", 2: "block"}

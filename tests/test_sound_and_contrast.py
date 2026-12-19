@@ -21,12 +21,7 @@ def profile_named(name):
     have fixed contrast. A disarmed test is worse than a missing one; it reports
     green on the suite it belongs to and nobody re-reads the traceback.
     """
-    profiles = (
-        build_profiles.PROFILES
-        + build_profiles.FICTION
-        + build_profiles.AESTHETIC
-        + build_profiles.CORPO
-    )
+    profiles = build_profiles.all_profiles()
     for profile in profiles:
         if profile["Name"] == name:
             return profile

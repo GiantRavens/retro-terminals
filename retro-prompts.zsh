@@ -62,6 +62,12 @@ typeset -gA _RETRO_PROMPTS=(
   vaporwave   '%F{159}vapor> %f'
   atompunk    '%F{30}atom> %f'
 
+  # --- designers ---
+  et66        '%F{186}0. %f'
+  ab1         '%F{178}ab1> %f'
+  taliesin    '%F{137}taliesin> %f'
+  coonley     '%F{160}coonley> %f'
+
   # --- Alien / Blade Runner megacorps ---
   openstep    '%F{246}openstep%% %f'
   weyland     '%F{179}wy> %f'

@@ -32,7 +32,8 @@ from pathlib import Path
 
 DYNAMIC = Path.home() / "Library/Application Support/iTerm2/DynamicProfiles"
 OURS = ("retro-terminals.json", "fictional-terminals.json",
-        "aesthetic-terminals.json", "corpo-terminals.json")
+        "aesthetic-terminals.json", "corpo-terminals.json",
+        "design-terminals.json")   # = build_profiles.GROUPS (tests/test_pack_registry.py)
 BUNDLE = "com.googlecode.iterm2"
 
 

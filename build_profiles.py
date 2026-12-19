@@ -155,6 +155,8 @@ FONT_CELL_EM = {
     "Bedstead": 0.60,
     "Convair Mono": 0.548,   # 614/1120 advance
     "Martian Mono Nr Rg": 0.65,    # 650/1000 advance
+    "Fragment Mono": 0.618,        # 618/1000 advance; natural line 1.2, so
+                                   # no FONT_LEADING entry (Menlo-like)
     "Radiant Prime Mono": 0.704,   # 760/1080 advance -- the widest cell here,
                                    # so Nerd Font fallback glyphs need scaling
                                    # up to match or icons sit small in the cell
@@ -1033,6 +1035,116 @@ CORPO = [
 ]
 
 
+# ===========================================================================
+# DESIGNERS  --  machines drawn from a designer's own objects (ns="Design")
+# ===========================================================================
+# Not period computers and not fiction: the colors of a designer's objects,
+# sampled from photographs of the objects themselves (the Foundation pair
+# taught that a palette from memory is wrong). Each slot keeps the measured
+# HUE and SATURATION; only lightness is walked, until the slot reads on its
+# ground (dark grounds walk up, light grounds walk down, as Empire does).
+# Measurements, photos and patch coordinates: MACHINES.md, "Design pack".
+#
+# Braun (Dieter Rams, Dietrich Lubs) -- set in Fragment Mono, an OFL
+# monospace cut from Nimbus Sans, i.e. Helvetica, i.e. the closest open
+# relative of the Akzidenz-Grotesk Braun printed on everything. Fragment Mono
+# has no bold, and a Braun object marks importance with colour, never weight,
+# so bold is a colour change here (use_bold_font=False).
+#
+# Frank Lloyd Wright -- set in Convair Mono: a draftsman's lettering hand for
+# an architect's drawings. Wright's own alphabets (P22 Eaglefeather,
+# Terracotta) are commercial and their licences forbid the monospace
+# derivation Convair got, but they are on Adobe Fonts: activate one and add
+#     Taliesin = P22 Eaglefeather, 15
+# to ~/.config/retro-terminals/fonts.local (see GUIDE.md). It stays
+# proportional, so the terminal centres each letter in its cell.
+
+DESIGN = [
+    # The ET 66 calculator (Rams/Lubs, 1987). Measured on the V&A photograph
+    # (neutral ground). Body is the ground; cream key legends are the ink; the
+    # one yellow key, '=', is the cursor. C and CE are BROWN, not red: red and
+    # green are only the off and on buttons. There is no blue or magenta on
+    # the object, so those slots take the ET 23's teal display and the brown
+    # operator keys -- the palette says what the calculator says.
+    machine("Braun ET 66", "Fragment Mono", 14, ns="Design",
+        iterm_font="FragmentMono-Regular", use_bold_font=False,
+        bg="28292B", fg="DCD2BE", bold="ECEEE9",
+        cursor="DCC43C", cursor_text="1E1E1E",
+        selection="423930", selected_text="ECEEE9", link="769EA9",
+        cursor_type=BOX, blink=False, bright_bold=True, tab="DCC43C",
+        ansi=["1E1E1E","D04736","4C8452","DCC43C","58818C","867461","8A9188","DCD2BE",
+              "6C776D","DE7E72","65A66C","E8D670","769EA9","A69584","B1B6B0","ECEEE9"],
+        blurb="Braun ET 66 (Rams/Lubs, 1987): cream legends on the black body, one yellow '=' key."),
+
+    # The white travel alarm (Lubs/Rams). Face and case from photographs of
+    # the white reissue -- no museum photo of an original white AB 1 was
+    # found. Black hands are the ink, the saffron second hand is the cursor
+    # (warmer than the ET 66 '=', in four of five photos), the alarm-set
+    # green and the navy alarm hand of the silver model fill green and blue.
+    machine("Braun AB 1", "Fragment Mono", 14, ns="Design",
+        iterm_font="FragmentMono-Regular", use_bold_font=False,
+        bg="E2E0E0", fg="221F23", bold="000109",
+        cursor="E4AC35", cursor_text="221F23",
+        selection="D8CB8F", selected_text="221F23", link="0F2453",
+        cursor_type=BOX, blink=False, bright_bold=False, tab="E4AC35",
+        ansi=["221F23","C03D2D","2F6432","8C6513","0F2453","423930","4D717B","615E5B",
+              "999994","922F22","28562B","684B0E","0A1838","2E2721","39545B","000109"],
+        blurb="Braun travel alarm: black hands on the white face, a saffron second hand."),
+
+    # Wright, dark: stained Prairie oak with the art glass lit against it.
+    # Ground is the dark oak of the Robie dining room (3F2D1F) taken into
+    # shadow; ink is the Robie mortar; the cursor is the brass came of the
+    # Martin House Tree of Life window. Red and blue are the Coonley
+    # Playhouse circles, walked up until they read on oak -- lit glass.
+    machine("Taliesin", "Convair Mono", 14, ns="Design",
+        iterm_font="ConvairMono-Regular",
+        bg="2A1E14", fg="E6D2B4", bold="E1BD82",
+        cursor="C1A45E", cursor_text="2A1E14",
+        selection="4C4235", selected_text="E6D2B4", link="408DFF",
+        cursor_type=BOX, blink=False, bright_bold=True, tab="91493E",
+        ansi=["3F2D1F","DA2002","6D7D1A","C1A45E","0064F8","A55346","778B80","C1B9AA",
+              "746E5B","FD553B","93A924","E1BD82","408DFF","BE7367","93A29A","E6D2B4"],
+        blurb="Frank Lloyd Wright: Prairie oak, Cherokee Red, the Tree of Life window's glass."),
+
+    # Wright, light: the Avery Coonley Playhouse triptych (1912), measured on
+    # the Art Institute of Chicago photograph. Primary circles on clear glass,
+    # the wood frame as ink. Taliesin's inverse in polarity, as Whiteprint is
+    # Blueprint's: there the glass is a light source, here it is a surface.
+    machine("Coonley Playhouse", "Convair Mono", 14, ns="Design",
+        iterm_font="ConvairMono-Regular",
+        bg="D6D7D7", fg="3E2D26", bold="2A1E14",
+        cursor="C81D02", cursor_text="D6D7D7",
+        selection="C1B9AA", selected_text="2A1E14", link="0043A6",
+        cursor_type=BOX, blink=False, bright_bold=False, tab="C81D02",
+        ansi=["3E2D26","C81D02","4A6F24","7E420C","0043A6","91493E","495E47","5F544D",
+              "746E5B","961601","37521B","6B380A","003C94","6D372F","394A38","2A1E14"],
+        blurb="Frank Lloyd Wright's Coonley Playhouse window: red, blue and green circles on clear glass."),
+]
+
+
+# ---------------------------------------------------------------------------
+# The pack registry  --  the one list every tool walks
+# ---------------------------------------------------------------------------
+# (profiles, tag, iTerm2 file, gallery title). Before this list, the four packs
+# were spelled out by hand in fifteen places across the builders, tools and
+# tests, so a fifth pack meant fifteen edits and any one forgotten was a pack
+# that silently did not ship there. Add a pack here; tests/test_pack_registry.py
+# fails if a standalone tool still names the files by hand and misses one.
+GROUPS = [
+    (PROFILES,  "retro",     "retro-terminals.json",     "Real machines"),
+    (FICTION,   "sci-fi",    "fictional-terminals.json", "Fictional computers"),
+    (AESTHETIC, "aesthetic", "aesthetic-terminals.json", "Aesthetic movements"),
+    (CORPO,     "corpo",     "corpo-terminals.json",     "Megacorps"),
+    (DESIGN,    "design",    "design-terminals.json",    "Designers"),
+]
+
+
+def all_profiles():
+    """Every machine in every pack, in pack order. A function, not a list, so
+    machines appended to a pack after import time are still seen."""
+    return [p for g, *_ in GROUPS for p in g]
+
+
 CTUBES = {"Weyland-Yutani", "Seegson APOLLO",
           "Tyrell Corporation", "Voight-Kampff"}
 
@@ -1118,7 +1230,7 @@ def apply_local_fonts(path=LOCAL_FONTS):
     over = _parse_local_fonts(path)
     if not over:
         return []
-    known = {p["Name"]: p for g in (PROFILES, FICTION, AESTHETIC, CORPO) for p in g}
+    known = {p["Name"]: p for p in all_profiles()}
     applied, unknown = [], []
     for name, (family, size, ps, em) in over.items():
         p = known.get(name)
@@ -1222,6 +1334,8 @@ SHELL_KEY = {
     "Voight-Kampff": "vk",
     "Convair Blueprint": "blueprint", "Convair Whiteprint": "whiteprint",
     "Empire": "empire", "Prime Radiant": "radiant",
+    "Braun ET 66": "et66", "Braun AB 1": "ab1",
+    "Taliesin": "taliesin", "Coonley Playhouse": "coonley",
 }
 
 
@@ -1244,8 +1358,7 @@ def attach_boot_command(profiles):
             p["Command"] = f"{BOOT_CMD} --login {key}"
 
 
-for _group in (PROFILES, FICTION, AESTHETIC, CORPO):
-    attach_boot_command(_group)
+attach_boot_command(all_profiles())
 
 
 def _era_by_name():
@@ -1286,7 +1399,7 @@ def sync_gallery(repo_dir, apply=True):
     if not os.path.exists(path):
         return []
     html = open(path, encoding="utf-8").read()
-    spec = {p["Name"]: p for g in (PROFILES, FICTION, AESTHETIC, CORPO) for p in g}
+    spec = {p["Name"]: p for p in all_profiles()}
     drift = []
 
     def hexof(p, key):
@@ -1375,7 +1488,7 @@ def write_shell_palettes(dest_dir):
     era = _era_by_name()
     keys = []
     unmapped = []
-    for p in PROFILES + FICTION + AESTHETIC + CORPO:
+    for p in all_profiles():
         name = p["Name"]
         key = SHELL_KEY.get(name)
         if not key:
@@ -1412,10 +1525,10 @@ def main():
     # title identifies the session while the machine identity stays visible.
     # 64 = PROFILE_AND_SESSION_NAME; iTerm2 deduplicates equal names.
     if "--no-titles" not in sys.argv:
-        for p in PROFILES + FICTION + AESTHETIC + CORPO:
+        for p in all_profiles():
             p["Title Components"] = 64
     if "--stdout" in sys.argv:
-        print(json.dumps({"Profiles": PROFILES + FICTION + AESTHETIC + CORPO}, indent=2))
+        print(json.dumps({"Profiles": all_profiles()}, indent=2))
         return
     dest_dir = os.path.expanduser(
         "~/Library/Application Support/iTerm2/DynamicProfiles"
@@ -1430,17 +1543,15 @@ def main():
             sys.exit("build_profiles.py: --dest needs a directory")
         dest_dir = os.path.abspath(os.path.expanduser(sys.argv[i + 1]))
     os.makedirs(dest_dir, exist_ok=True)
-    _write(dest_dir, "retro-terminals.json", PROFILES)
-    _write(dest_dir, "fictional-terminals.json", FICTION)
-    _write(dest_dir, "aesthetic-terminals.json", AESTHETIC)
-    _write(dest_dir, "corpo-terminals.json", CORPO)
+    for group, _tag, filename, _title in GROUPS:
+        _write(dest_dir, filename, group)
     # Shell palettes live next to retro-prompts.zsh (the repo dir), which
     # sources them for `retro random`.
     write_shell_palettes(os.path.dirname(os.path.abspath(__file__)))
     sync_gallery(os.path.dirname(os.path.abspath(__file__)))
-    total = len(PROFILES) + len(FICTION) + len(AESTHETIC) + len(CORPO)
-    print(f"\nTotal: {total} profiles in 4 groups "
-          f"(retro / sci-fi / aesthetic / corpo).")
+    total = len(all_profiles())
+    print(f"\nTotal: {total} profiles in {len(GROUPS)} groups "
+          f"({' / '.join(t for _, t, _, _ in GROUPS)}).")
 
 
 if __name__ == "__main__":

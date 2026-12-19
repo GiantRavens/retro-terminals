@@ -10,6 +10,33 @@ Version numbers follow a common convention. The last number rises for fixes,
 the middle number for new features, and the first number for changes that
 need you to do something by hand when you update.
 
+## Unreleased
+
+### A new Designers pack: Braun and Frank Lloyd Wright
+
+Four new machines take their colours from a designer's own objects. Braun ET 66
+is the 1987 calculator by Dieter Rams and Dietrich Lubs: cream legends on the
+black body, with the yellow `=` key as the cursor. Braun AB 1 is the white
+travel alarm, with a saffron second hand. Taliesin and Coonley Playhouse are
+Frank Lloyd Wright: stained oak and lit art glass, then his 1912 playhouse
+window of red, blue and green circles on clear glass. Every colour was
+measured from photographs of the objects, and MACHINES.md lists the sources.
+
+The Braun machines are set in Fragment Mono, the closest open monospace to
+the Akzidenz-Grotesk type Braun printed on its products. Setup installs it.
+Wright's own lettering, P22 Eaglefeather, is commercial, so the Wright
+machines ship in Convair Mono. If you have Adobe Fonts you can switch them to
+Eaglefeather; GUIDE.md shows the one line to add.
+
+To try them, run `retro update`, then pick a profile tagged `design`, or run
+`retro et66` in any shell to repaint it.
+
+### Ghostty Studio shows the Megacorps again
+
+A rebuilt Ghostty Studio page would have left out the Megacorps pack, because
+the page still looked for the pack under its old name. It now uses the
+current name.
+
 ## Version 1.0.2, December 3, 2026
 
 ### Setup no longer closes iTerm2

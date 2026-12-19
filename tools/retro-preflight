@@ -65,8 +65,7 @@ HOME = Path.home()
 ITERM = HOME / "Library/Application Support/iTerm2"
 DYNAMIC = ITERM / "DynamicProfiles"
 BACKUPS = HOME / "Library/Application Support/retro-terminals/backups"
-GROUPS = {"retro-terminals.json": bp.PROFILES, "fictional-terminals.json": bp.FICTION,
-          "aesthetic-terminals.json": bp.AESTHETIC, "corpo-terminals.json": bp.CORPO}
+GROUPS = {filename: group for group, _tag, filename, _title in bp.GROUPS}
 MANIFEST = REPO / "fonts" / "manifest.json"
 
 

@@ -50,7 +50,8 @@ STATE_FILE = HOME / ".config/retro-terminals/build-state.json"
 FONTS_LOCAL = HOME / ".config/retro-terminals/fonts.local"
 ITERM_LIVE = HOME / "Library/Application Support/iTerm2/DynamicProfiles"
 ITERM_FILES = ("retro-terminals.json", "fictional-terminals.json",
-               "aesthetic-terminals.json", "corpo-terminals.json")
+               "aesthetic-terminals.json", "corpo-terminals.json",
+               "design-terminals.json")   # = build_profiles.GROUPS (tests/test_pack_registry.py)
 GHOSTTY_DIR = HOME / ".config/ghostty/retro"
 FORMULA = "giantravens/tap/retro-terminals"
 ZSH_BLOCK = "# >>> retro-terminals (managed by install.sh"

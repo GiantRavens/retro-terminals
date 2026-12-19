@@ -57,6 +57,10 @@
     "Menlo": {
       "family": "Menlo",
       "source": "system"
+    },
+    "FragmentMono-Regular": {
+      "family": "Fragment Mono",
+      "source": "brew:font-fragment-mono"
     }
   },
   "downloads": {
@@ -148,6 +152,15 @@
       "files": [
         "RadiantPrimeMono-*.ttf",
         "RadiantPrimeMono-*.otf"
+      ]
+    },
+    "brew:font-fragment-mono": {
+      "version": "1.21",
+      "url": "https://github.com/weiweihuanghuang/fragment-mono/releases/download/1.21/fragment-mono-1.21.zip",
+      "sha256": "1d3b711facfb0621638dc650708f8a26dbe83b1efb4382a2438ac5eadb716658",
+      "files": [
+        "FragmentMono-Regular.ttf",
+        "FragmentMono-Italic.ttf"
       ]
     }
   }

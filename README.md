@@ -22,6 +22,7 @@ sheets — every machine boots with a screen like these.*
 - **`retro`** — Paper Teletype, CRT Green Phosphor, CRT Amber Phosphor, Linux Console, SunOS cmdtool, IRIX wsh, Commodore 64, MS-DOS Editor, Amiga Workbench, NeXTSTEP, OpenStep, Apple II, ZX Spectrum, Atari 8-bit, BBC Micro Mode 7, Plan 9 acme, Convair Blueprint, Convair Whiteprint
 - **`sci-fi`** — The Matrix, TRON, Neuromancer, HAL 9000, Fallout Pip-Boy, Cyberpunk 2077, Blade Runner, WOPR, LCARS, Empire, Prime Radiant, Rocinante, MCRN, MU-TH-UR 6000, MU-TH-UR 6000 CRT, Nostromo, Nostromo CRT
 - **`aesthetic`** — Outrun, Steampunk, Solarpunk, Dieselpunk, Vaporwave, Atompunk
+- **`design`** — Braun ET 66, Braun AB 1, Taliesin, Coonley Playhouse
 - **`corpo`** — Weyland-Yutani, Seegson APOLLO, Tyrell Corporation, Wallace Corporation, Voight-Kampff, Severance Lumon
 
 Palette swatches, fonts, and which machines boot with logo art:

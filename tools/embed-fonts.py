@@ -45,21 +45,23 @@ FONTS = {
     "Convair Mono":   [(os.path.join(HOME, CONVAIR % "Regular"), "woff2", "font/woff2", "normal", "normal"),
                        (os.path.join(HOME, CONVAIR % "Bold"),    "woff2", "font/woff2", "700",    "normal"),
                        (os.path.join(HOME, CONVAIR % "Italic"),  "woff2", "font/woff2", "normal", "italic")],
+    # The Braun machines' face (OFL 1.1, Wei Huang, from URW's Nimbus Sans).
+    "Fragment Mono":  [(os.path.join(HOME, "FragmentMono-Regular.ttf"), "woff2", "font/woff2", "normal", "normal")],
 }
 
 # which families each page actually uses
 TARGETS = {
     "index.html":         ["Terminus (TTF)", "IBM 3270", "Departure Mono", "Bedstead",
-                           "Convair Mono"],
+                           "Convair Mono", "Fragment Mono"],
     "crt-playground.html": ["IBM 3270", "Bedstead"],
     # Embed into the studio TEMPLATE so fonts survive every `build_ghostty.py
     # --studio` regeneration (the generated ghostty-studio.html copies the head).
     "tools/studio-template.html": ["Terminus (TTF)", "IBM 3270", "Departure Mono",
-                                   "Bedstead", "Convair Mono"],
+                                   "Bedstead", "Convair Mono", "Fragment Mono"],
 }
 
 ATTRIB = ("<!-- Embedded fonts (base64): Terminus & IBM 3270 & Departure Mono & "
-          "Convair Mono under SIL OFL 1.1; Bedstead is public domain. "
+          "Convair Mono & Fragment Mono under SIL OFL 1.1; Bedstead is public domain. "
           "See fonts/INSTALL.md. -->")
 
 

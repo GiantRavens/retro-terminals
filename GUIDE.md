@@ -104,7 +104,7 @@ python3 build_profiles.py
 It writes four JSON files into `~/Library/Application Support/iTerm2/DynamicProfiles/`,
 which iTerm2 **watches and hot-loads live** — no restart. Re-run it any time you
 edit a palette; open tabs restyle within a second. Then in iTerm2 press **⌘O** and
-filter by tag (`retro` / `sci-fi` / `aesthetic` / `corpo`).
+filter by tag (`retro` / `sci-fi` / `aesthetic` / `corpo` / `design`).
 
 ## Visual gallery & CRT playground
 
@@ -543,6 +543,31 @@ Installed to `~/Library/Fonts` (all free):
 - **Symbols Nerd Font Mono** — `brew install --cask font-symbols-only-nerd-font`
   (MIT) — icons-only non-ASCII fallback (nvim devicons etc.), all profiles
 - **Courier / Menlo** — macOS system fonts
+- **Fragment Mono** — Wei Huang, `brew install --cask font-fragment-mono` (OFL);
+  the Braun machines. The closest open relative of Akzidenz-Grotesk, the type
+  on Braun's products: it is cut from Nimbus Sans, a copy of Helvetica.
+
+**Frank Lloyd Wright's own lettering (optional, Adobe Fonts).** Taliesin and
+Coonley Playhouse ship in Convair Mono, which anyone can install. Wright's
+alphabets are commercial fonts from P22, and their licence does not allow the
+monospace conversion Convair Mono got, so they cannot ship here. If you have
+Adobe Creative Cloud, you can use one anyway:
+
+1. Open fonts.adobe.com, find **P22 Eaglefeather** (or **P22 FLW Terracotta**)
+   and click Activate. Creative Cloud makes it available to every app.
+2. Add lines like these to `~/.config/retro-terminals/fonts.local`:
+
+   ```
+   Taliesin          = P22 Eaglefeather, 15
+   Coonley Playhouse = P22 Eaglefeather, 15
+   ```
+
+3. Run `retro-terminals setup` again (or `python3 build_profiles.py`), then open
+   a new window. The family name must match what Font Book shows.
+
+These are proportional fonts, so the terminal centres each letter in a fixed
+cell: narrow letters such as `i` sit with space around them. That is the cost
+of using the real lettering.
 
 ## Notes on fidelity
 

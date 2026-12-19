@@ -66,3 +66,50 @@ freely hosted.
 | Voight-Kampff | Clinical tungsten-orange empathy-test instrument |
 | Severance Lumon | Teal on navy, corporate-creepy |
 
+
+## `design` (designers' objects)
+
+| Profile | Look |
+|---|---|
+| Braun ET 66 | Cream key legends on the black calculator body; the one yellow `=` key is the cursor |
+| Braun AB 1 | Black hands on the white travel-alarm face; saffron second hand (light) |
+| Taliesin | Frank Lloyd Wright: stained oak, brass came, Cherokee Red and lit art glass |
+| Coonley Playhouse | Wright's 1912 playhouse window: red, blue and green circles on clear glass (light) |
+
+Every colour in this pack was measured from photographs of the objects, not
+chosen from memory. Each slot keeps the measured hue and saturation; only its
+lightness was moved, until it reads on its ground (lighter on the dark
+machines, darker on the light ones). Where an object has no colour for a slot,
+the slot takes the object's nearest real colour instead of an invented one:
+Braun products have no blue or magenta, so the ET 66 uses the teal of the
+ET 23's display and the brown of its own operator keys.
+
+**Braun ET 66** (Rams and Lubs, 1987). Reference photo: the Victoria and Albert
+Museum's O1360553, on a neutral ground. Body #28292B, number keys #1E1E1E,
+operator keys #423930 (C and CE are brown, not red), memory row #30342D, the
+`=` key #DCC43C, legends #DCD2BE, unlit display #6C776D, on button #345A38,
+off button #C8402F. Cross-checked against two Wikimedia Commons photos of the
+ET 66 and photos of the ET 44, ET 55 and ET 23.
+
+**Braun AB 1** (the white travel alarm). No museum photo of an original white
+clock was found, so the face (#E2E0E0) and hands (#221F23) come from
+photographs of the current reissue. The second hand (#E4AC35) is warmer than
+the ET 66's `=` key in four of five photos. Alarm green #2F6432; the navy
+#0F2453 is the alarm hand of the silver model.
+
+**Taliesin** and **Coonley Playhouse** (Frank Lloyd Wright). Cherokee Red
+#91493E is PPG's documented "Wright Cherokee Red, Taliesin West", which a
+photograph of the painted beams at Taliesin West matches (#88534A). The
+Coonley circles (red #C81D02, blue #0043A6, green #56802A, clear ground
+#D6D7D7) were measured on the Art Institute of Chicago's photograph of the
+triptych (artwork 105203). Oak, brass came, mortar and stucco come from
+Commons photographs of the Robie House, the Darwin D. Martin House "Tree of
+Life" window (Corning Museum of Glass and Chazen Museum photos), Taliesin and
+Fallingwater.
+
+Fonts: the Braun pair use Fragment Mono, an open (OFL) monospace cut from
+Nimbus Sans, which is a copy of Helvetica, which was itself drawn from
+Akzidenz-Grotesk, the type Braun printed on its products. The Wright pair use
+Convair Mono, a draftsman's lettering hand. Wright's own alphabets, P22
+Eaglefeather and Terracotta, are commercial; if you have Adobe Fonts you can
+switch to one (see GUIDE.md, "Fonts & provenance").

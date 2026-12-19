@@ -58,9 +58,12 @@ class VersionTests(unittest.TestCase):
 
     def test_changelog_names_the_current_version(self):
         # A release without its changelog entry leaves users unable to see
-        # what an update brought; the newest entry must be this version.
+        # what an update brought; the newest RELEASED entry must be this
+        # version. An "## Unreleased" heading above it is where notes collect
+        # between releases (code/relnote STYLE.md), so it is skipped.
         text = (ROOT / "CHANGELOG.md").read_text()
-        first = re.search(r"^## (.+)$", text, re.M).group(1)
+        first = next(h for h in re.findall(r"^## (.+)$", text, re.M)
+                     if h.strip() != "Unreleased")
         self.assertIn(f"Version {rt.version(ROOT)}", first)
 
 

@@ -1,0 +1,23 @@
+#: bg 2A1E14
+#: base C1A45E
+#: frame 4C4235
+#: paint DA2002 #
+#: paint 0064F8 @
+#: paint 93A924 %
+#: paint E1BD82 *
+#: paint E6D2B4 abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ,.'
+#: title TALIESIN
+   +-----------+-----------+-----------+
+   |     |     |  %  |  %  |     |     |
+   |     |     +--+--+--+--+     |     |      T A L I E S I N
+   |     |        |  *  |        |     |
+   +-----+        |  |  |        +-----+      Spring Green, Wisconsin
+   |  #  |   +----+--+--+----+   |  @  |      Frank Lloyd Wright, 1911
+   +-----+   |  % |  *  | %  |   +-----+
+   |         |    +--+--+    |         |
+   |         |       |       |         |      the Tree of Life window
+   |    +----+-------+-------+----+    |      Darwin D. Martin House
+   |    |    |   %   *   %   |    |    |
+   |    |    +-------+-------+    |    |
+   |    |            |            |    |
+   +----+------------+------------+----+

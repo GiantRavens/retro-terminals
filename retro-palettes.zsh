@@ -98,5 +98,13 @@ _RETRO_BG[vk]=0E0704; _RETRO_FG[vk]=FF8A3C; _RETRO_CUR[vk]=FF8A3C; _RETRO_ANSI[v
 _RETRO_NAME[vk]='Voight-Kampff'; _RETRO_ERA[vk]='Empathy Test'
 _RETRO_BG[severance]=0A2440; _RETRO_FG[severance]=86D8E0; _RETRO_CUR[severance]=86D8E0; _RETRO_ANSI[severance]='071A2E E06A6A 6ED0B0 E0C878 5A9AD0 B08CD0 86D8E0 A8C8D0 244A64 FF9090 9AF0D0 F0E0A0 86B8F0 D0B0F0 B0F0F8 E8F8FC'
 _RETRO_NAME[severance]='Severance Lumon'; _RETRO_ERA[severance]='MDR'
+_RETRO_BG[et66]=28292B; _RETRO_FG[et66]=DCD2BE; _RETRO_CUR[et66]=DCC43C; _RETRO_ANSI[et66]='1E1E1E D04736 4C8452 DCC43C 58818C 867461 8A9188 DCD2BE 6C776D DE7E72 65A66C E8D670 769EA9 A69584 B1B6B0 ECEEE9'
+_RETRO_NAME[et66]='Braun ET 66'; _RETRO_ERA[et66]='Rams · Lubs · 1987'
+_RETRO_BG[ab1]=E2E0E0; _RETRO_FG[ab1]=221F23; _RETRO_CUR[ab1]=E4AC35; _RETRO_ANSI[ab1]='221F23 C03D2D 2F6432 8C6513 0F2453 423930 4D717B 615E5B 999994 922F22 28562B 684B0E 0A1838 2E2721 39545B 000109'
+_RETRO_NAME[ab1]='Braun AB 1'; _RETRO_ERA[ab1]='travel alarm · Lubs'
+_RETRO_BG[taliesin]=2A1E14; _RETRO_FG[taliesin]=E6D2B4; _RETRO_CUR[taliesin]=C1A45E; _RETRO_ANSI[taliesin]='3F2D1F DA2002 6D7D1A C1A45E 0064F8 A55346 778B80 C1B9AA 746E5B FD553B 93A924 E1BD82 408DFF BE7367 93A29A E6D2B4'
+_RETRO_NAME[taliesin]='Taliesin'; _RETRO_ERA[taliesin]='Frank Lloyd Wright · 1911'
+_RETRO_BG[coonley]=D6D7D7; _RETRO_FG[coonley]=3E2D26; _RETRO_CUR[coonley]=C81D02; _RETRO_ANSI[coonley]='3E2D26 C81D02 4A6F24 7E420C 0043A6 91493E 495E47 5F544D 746E5B 961601 37521B 6B380A 003C94 6D372F 394A38 2A1E14'
+_RETRO_NAME[coonley]='Coonley Playhouse'; _RETRO_ERA[coonley]='Frank Lloyd Wright · 1912'
 
-_RETRO_ALL=(teletype green amber linux sun irix c64 dos amiga next openstep apple2 spectrum atari bbc plan9 blueprint whiteprint matrix tron neuromancer hal pipboy cyberpunk bladerunner wopr lcars empire radiant roci mcrn mother muthur nostromo nostromocrt outrun steampunk solarpunk dieselpunk vaporwave atompunk weyland apollo tyrell wallace vk severance)
+_RETRO_ALL=(teletype green amber linux sun irix c64 dos amiga next openstep apple2 spectrum atari bbc plan9 blueprint whiteprint matrix tron neuromancer hal pipboy cyberpunk bladerunner wopr lcars empire radiant roci mcrn mother muthur nostromo nostromocrt outrun steampunk solarpunk dieselpunk vaporwave atompunk weyland apollo tyrell wallace vk severance et66 ab1 taliesin coonley)

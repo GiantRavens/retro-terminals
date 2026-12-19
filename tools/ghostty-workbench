@@ -201,7 +201,7 @@ def catalog(store):
     folder = store.directory / 'retro'
     if folder.is_dir():
         for file in folder.iterdir():
-            if file.is_file() and file.name.startswith(('retro-', 'sci-fi-', 'corpo-', 'aesthetic-')):
+            if file.is_file() and file.name.startswith(('retro-', 'sci-fi-', 'corpo-', 'aesthetic-', 'design-')):
                 values = dict(pairs(file.read_text()))
                 name = values.get('title', file.name).strip('"')
                 items['retro:' + file.name] = dict(id='retro:' + file.name, kind='retro', name=name, path=str(file),

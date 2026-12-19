@@ -75,8 +75,7 @@ def _families():
 
 
 def _machine_fonts():
-    profiles = (build_profiles.PROFILES + build_profiles.FICTION
-                + build_profiles.AESTHETIC + build_profiles.CORPO)
+    profiles = build_profiles.all_profiles()
     return sorted({p["Ghostty Font Family"] for p in profiles})
 
 
@@ -139,8 +138,7 @@ class FontRegistryTests(unittest.TestCase):
 
 
 def _all_profiles():
-    return (build_profiles.PROFILES + build_profiles.FICTION
-            + build_profiles.AESTHETIC + build_profiles.CORPO)
+    return build_profiles.all_profiles()
 
 
 class ItermFontStringTests(unittest.TestCase):

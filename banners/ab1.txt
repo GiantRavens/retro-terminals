@@ -1,0 +1,20 @@
+#: bg E2E0E0
+#: base 221F23
+#: frame 615E5B
+#: paint E4AC35 *
+#: paint 2F6432 ^
+#: paint 999994 .
+#: title BRAUN AB 1
+                    12
+           11        .        1               B R A U N
+               .           .
+       10     \                 /    2        AB 1
+                \             /               Reisewecker
+                  \         /
+     9  .           \  o  /           .  3    Dietrich Lubs
+                       *                      Dieter Rams
+                       *
+       8               *             4
+               .       *       .              less, but better
+           7           ^       5
+                       6

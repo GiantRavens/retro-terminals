@@ -123,7 +123,7 @@ fi
 cat <<'EOF'
 
 Installed. In iTerm2:
-  • press  ⌘O  and filter by tag:  retro / sci-fi / aesthetic / corpo
+  • press  ⌘O  and filter by tag:  retro / sci-fi / aesthetic / corpo / design
   • or Profiles menu -> pick one
 
 Matching shell prompts (READY. / C:\> / MU/TH/UR> ...) are wired into zsh
