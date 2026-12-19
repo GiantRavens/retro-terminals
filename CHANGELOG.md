@@ -10,7 +10,7 @@ Version numbers follow a common convention. The last number rises for fixes,
 the middle number for new features, and the first number for changes that
 need you to do something by hand when you update.
 
-## Unreleased
+## Version 1.1.0, December 19, 2026
 
 ### A new Designers pack: Braun and Frank Lloyd Wright
 
