@@ -31,6 +31,18 @@ Eaglefeather; GUIDE.md shows the one line to add.
 To try them, run `retro update`, then pick a profile tagged `design`, or run
 `retro et66` in any shell to repaint it.
 
+### Neovim wears the machine by itself
+
+Neovim now switches to the machine's own colors when you start it in a retro
+window, so the editor matches the rest of the screen. Before, you had to type
+`:Retro` each time. Windows that are not wearing a machine keep your own color
+scheme, and `:Retro` still switches back.
+
+It works inside tmux too: the tmux settings that come with retro-terminals now
+pass the machine's name through to each new session. If you would rather
+choose by hand, set `RETRO_NVIM_AUTO=0`. It needs the `integration/nvim`
+folder on Neovim's runtime path, as the guide describes.
+
 ### The Designers machines start with a picture
 
 When you open one of the four Designers machines, it now starts with a
