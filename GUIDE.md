@@ -208,9 +208,22 @@ tools/banner-shrink                # plan all; writes nothing
 tools/banner-shrink roci --show    # plan one and print it
 tools/banner-shrink --write        # write every compact banner that fits
 
+# the Designers splashes: drawings in braille dots, from shapes and set type
+uv run --with pillow tools/dot-splash.py            # all four
+uv run --with pillow tools/dot-splash.py taliesin   # one
+
 # check what the renderer actually paints, as a PNG (no terminal or font)
 RETRO_BANNER_ROWS=25 tools/retro-banner roci | tools/ansi-preview roci.png
 ```
+
+`dot-splash.py` draws a splash the way you would on paper: discs, rules and a
+wordmark placed in braille dots (dots are square, so a circle comes out
+round), then coloured. Colour usually follows the character, through `#: paint`
+lines, but a red circle and dark letters can both use the same full braille
+cell, so the splashes colour by area instead: `#: box 1-6 4-15 C81D02` paints
+lines 1 to 6, columns 4 to 15, in that red. A box wins over `#: line`, and a
+line wins over `#: paint`. For pictures made of solid squares instead of dots,
+`#: block C81D02 @` prints every `@` as a solid cell of that colour.
 
 `banner-shrink` reads `banners/small-recipes.json`: per machine, which lines
 of the full banner to keep and which braille lines to resample, and by how
@@ -407,9 +420,21 @@ is using.
   vim.cmd.source(d .. "/plugin/retro.lua")  -- define :Retro
   ```
 
-  Then **`:Retro`** in a retro window: it saves your current scheme, switches to
-  `retro-ansi` (16-color mode), and `:Retro` again restores exactly what you had.
-  It's a mode you toggle into, since following the palette needs 16-color mode.
+  That is all the setup. When you start nvim in a window that is wearing one of
+  the machines, it switches to `retro-ansi` by itself; in any other window it
+  keeps your own scheme. **`:Retro`** switches back and forth by hand: it saves
+  your current scheme, switches to `retro-ansi`, and `:Retro` again restores
+  exactly what you had.
+
+  How nvim knows the window is wearing a machine: every profile sets
+  `RETRO_MACHINE` to the machine's name, and nvim reads it. A window recoloured
+  with `retro <machine>` has no such name, so nvim also asks the terminal for its
+  background colour and looks it up among the machines' backgrounds. It does not
+  trust pure black or pure white for this, because several machines and most
+  ordinary terminals share them. Inside tmux, the name reaches nvim only if
+  tmux passes it on; `tmux-retro-status.conf` above does that for each new
+  session. To turn the automatic switch off, set `RETRO_NVIM_AUTO=0`, or
+  `vim.g.retro_auto = false` before the plugin loads.
 
   **File icons** (Neo-tree, devicons) work out of the box: the retro fonts are
   character-ROM conversions with no icon glyphs, so every iTerm2 profile carries
