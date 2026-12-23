@@ -95,6 +95,46 @@ FRAME = set("╭╮╰╯│─┌┐└┘├┤┬┴┼═║╔╗╚╝▔�
 
 RESET = "\x1b[0m"
 
+# Braille in iTerm2. Ghostty draws braille itself, dots edge to edge in the
+# cell. iTerm2 does not: no retro font contains braille, so iTerm2 borrows the
+# dots from a fallback font at the small non-ASCII size, about half the cell
+# height, and a braille drawing shows as sparse dots with wide gaps between
+# cells. iTerm2 (3.5 and later) does draw the sextant glyphs itself, a 2 x 3
+# grid of blocks filling the cell, so there each braille cell (2 x 4 dots) is
+# shown as the nearest sextant: dot row 1 makes the top third, rows 2 and 3
+# the middle, row 4 the bottom. Colours are still chosen from the braille
+# glyph, so paint rules keep working. Blocks read as coarse next to the dots,
+# so they are opt-in: RETRO_BANNER_BRAILLE=blocks.
+def braille_to_quad(ch):
+    b = ord(ch) - 0x2800
+    if not 0 < b < 0x100:
+        return ch
+    left = [b & 0x01, b & 0x02, b & 0x04, b & 0x40]      # dot rows 1-4, left column
+    right = [b & 0x08, b & 0x10, b & 0x20, b & 0x80]
+    n = 0
+    for i, col in enumerate((left, right)):
+        rows = (col[0], col[1] or col[2], col[3])
+        for r, lit in enumerate(rows):
+            if lit:
+                n |= 1 << (r * 2 + i)                       # sextant 1..6, row-major
+    if n == 0:
+        return " "
+    if n == 63:
+        return "█"
+    if n == 21:
+        return "▌"
+    if n == 42:
+        return "▐"
+    return chr(0x1FB00 + n - 1 - (n > 21) - (n > 42))
+
+
+def braille_as_blocks():
+    mode = os.environ.get("RETRO_BANNER_BRAILLE", "").strip().lower()
+    return mode == "blocks"
+
+
+BLOCKS = braille_as_blocks()
+
 
 def fg(hexstr):
     r, g, b = (int(hexstr[i:i + 2], 16) for i in (0, 2, 4))
@@ -167,7 +207,7 @@ def paint(line, lineno, spec, color, band=""):
     art (the painted band, or "" for the window's own), restored after a run
     of block cells so the cells after it are not filled too."""
     if not color:
-        return line
+        return "".join(map(braille_to_quad, line)) if BLOCKS else line
     row = spec["lines"].get(lineno)
     blocks = spec.get("blocks") or []
     out = []
@@ -186,7 +226,7 @@ def paint(line, lineno, spec, color, band=""):
             # A glyph inside a run of block cells is a legend printed ON the
             # block (a digit on a key): it keeps the run's background.
             c = next((hx for chars, hx in spec["rules"] if ch in chars), None) or spec["base"]
-            out.append((fg(c) if c else "") + ch)
+            out.append((fg(c) if c else "") + (braille_to_quad(ch) if BLOCKS else ch))
             continue
         if filled:
             out.append(band or "\x1b[49m")
@@ -205,7 +245,7 @@ def paint(line, lineno, spec, color, band=""):
             c = spec["frame"]
         else:
             c = spec["base"]
-        out.append((fg(c) if c else "") + ch)
+        out.append((fg(c) if c else "") + (braille_to_quad(ch) if BLOCKS else ch))
     if filled:
         out.append(band or "\x1b[49m")
     return "".join(out)

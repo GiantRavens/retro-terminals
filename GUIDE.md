@@ -158,8 +158,9 @@ The open tabs restyle within a second. Useful knobs per machine:
   character-ROM fonts — so `1.05` always means "5% extra," whatever the font
   (a hair of it fakes scanline gaps)
 - `symbols`: Nerd Font fallback for non-ASCII (file icons in Neo-tree, lualine,
-  any TUI). On by default; the builder sizes `SymbolsNFM` to the machine font's
-  measured cell width (`FONT_CELL_EM`) so icons stay inside one cell
+  any TUI, and the braille dots in the banners). On by default; the builder
+  sizes JetBrains Mono Nerd Font Mono to the machine font's measured cell width
+  (`FONT_CELL_EM`) so each icon or braille cell stays inside one cell
 
 Everything about a machine's boot is plain-text data you can edit:
 
@@ -224,6 +225,12 @@ cell, so the splashes colour by area instead: `#: box 1-6 4-15 C81D02` paints
 lines 1 to 6, columns 4 to 15, in that red. A box wins over `#: line`, and a
 line wins over `#: paint`. For pictures made of solid squares instead of dots,
 `#: block C81D02 @` prints every `@` as a solid cell of that colour.
+
+In iTerm2 the dots come from the profile's non-ASCII font, JetBrains Mono Nerd
+Font Mono, because no machine font has braille. If yours shows the dots small
+and far apart, that font is missing: run `retro update`. For a coarser,
+solid look made of block characters instead of dots, set
+`RETRO_BANNER_BRAILLE=blocks`.
 
 `banner-shrink` reads `banners/small-recipes.json`: per machine, which lines
 of the full banner to keep and which braille lines to resample, and by how
@@ -438,7 +445,7 @@ is using.
 
   **File icons** (Neo-tree, devicons) work out of the box: the retro fonts are
   character-ROM conversions with no icon glyphs, so every iTerm2 profile carries
-  a Symbols Nerd Font fallback for non-ASCII, sized to the machine font's cell
+  a Nerd Font fallback for non-ASCII, sized to the machine font's cell
   width (Ghostty ships its own fallback natively). Prefer a terminal that never
   drew a folder in its life? `require("retro.icons").neotree` is an opt-in
   Neo-tree opts fragment with pure-ASCII `+`/`-` folders and single-letter git
@@ -565,8 +572,11 @@ Installed to `~/Library/Fonts` (all free):
 - **Terminus (TTF)** — `brew install --cask font-terminus` (OFL)
 - **IBM 3270** — `brew install --cask font-3270` (OFL)
 - **Departure Mono** — `brew install --cask font-departure-mono` (OFL)
-- **Symbols Nerd Font Mono** — `brew install --cask font-symbols-only-nerd-font`
-  (MIT) — icons-only non-ASCII fallback (nvim devicons etc.), all profiles
+- **JetBrains Mono Nerd Font Mono** — `brew install --cask font-jetbrains-mono-nerd-font`
+  (OFL) — non-ASCII fallback in iTerm2 for icons (nvim devicons etc.) and
+  braille, all profiles. It has braille, which no machine font does, so banner
+  dots in iTerm2 are drawn one cell wide instead of borrowed small from a system
+  font
 - **Courier / Menlo** — macOS system fonts
 - **Fragment Mono** — Wei Huang, `brew install --cask font-fragment-mono` (OFL);
   the Braun machines. The closest open relative of Akzidenz-Grotesk, the type

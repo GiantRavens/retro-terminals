@@ -1,7 +1,7 @@
 -- retro.icons — ASCII icon sets for the purist. Part of retro-terminals.
 --
 -- A real VT220 never drew a folder glyph. If you'd rather keep Neo-tree in
--- pure ASCII than lean on the profiles' Nerd Font fallback (SymbolsNFM),
+-- pure ASCII than lean on the profiles' Nerd Font fallback (JetBrains Mono Nerd Font Mono),
 -- merge this into your neo-tree opts:
 --
 --   require("neo-tree").setup(vim.tbl_deep_extend(

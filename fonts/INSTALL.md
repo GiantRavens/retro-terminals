@@ -14,7 +14,7 @@ themselves are **not** committed to this repo — run `./fonts/install-fonts.sh`
 | IBM 3270 | MS-DOS, WOPR, Dieselpunk | `brew install --cask font-3270` † | OFL |
 | Departure Mono | Amiga, ZX*, Atari*, Cyberpunk, Outrun, Vaporwave | `brew install --cask font-departure-mono` † | OFL |
 | Martian Mono | Rocinante, MCRN | `brew install --cask font-martian-mono` † | OFL |
-| Symbols Nerd Font Mono | all (non-ASCII fallback: nvim devicons, Neo-tree, any TUI icons) | `brew install --cask font-symbols-only-nerd-font` † | MIT |
+| JetBrains Mono Nerd Font Mono | all, in iTerm2 (non-ASCII fallback: braille in the banners, nvim devicons, Neo-tree, any TUI icons) | `brew install --cask font-jetbrains-mono-nerd-font` † | OFL |
 | Convair Mono | Convair Blueprint, Convair Whiteprint | [GiantRavens/convair-mono](https://github.com/GiantRavens/convair-mono) — *built*, not fetched from a foundry | OFL |
 | Radiant Prime Mono | Empire, Prime Radiant | private local repo (`code/radiant-prime-mono`); no public download yet | OFL |
 | Courier / Menlo | Paper, Sun, IRIX, NeXT, OpenStep, Plan 9, Steampunk, Atompunk, Seegson, Wallace | macOS system | — |
@@ -38,8 +38,8 @@ times; `--json` logs each one with its size, time and checksum.
 `--dry-run` shows the plan without changing anything.
 
 Font family names must match exactly in `build_profiles.py` (e.g. `Terminus (TTF)`,
-`Glass TTY VT220`), or iTerm2 silently substitutes a default. The symbols
-fallback is referenced by its PostScript name, `SymbolsNFM`.
+`Glass TTY VT220`), or iTerm2 silently substitutes a default. The non-ASCII
+fallback is referenced by its PostScript name, `JetBrainsMonoNFM-Regular`.
 
 **Install before generating profiles.** iTerm2 resolves a dynamic profile's font
 when it loads the file and caches the result, so a profile written *before* its

@@ -205,8 +205,8 @@ class CleanMacFontTests(unittest.TestCase):
         self.assertEqual("warn", got["Courier"]["status"])
         self.assertIn("CourierNewPSMT", got["Courier"]["fix"])
         # No Homebrew is no longer a gap: pinned downloads cover brew fonts.
-        self.assertEqual("info", got["SymbolsNFM"]["status"])
-        self.assertIn("sha256 pinned", got["SymbolsNFM"]["detail"])
+        self.assertEqual("info", got["JetBrainsMonoNFM-Regular"]["status"])
+        self.assertIn("sha256 pinned", got["JetBrainsMonoNFM-Regular"]["detail"])
         # ...but a brew font without a pinned download still warns.
         del downloads["brew:font-terminus"]
         r2 = pf.Report()

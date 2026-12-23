@@ -97,14 +97,30 @@ FONT_LEADING = {
 # lualine, etc.). The retro fonts are character-ROM conversions with no
 # Private Use Area glyphs, so file icons render as '?'. iTerm2's ASCII /
 # non-ASCII font split fixes this surgically: ASCII (99.9% of a terminal's
-# life) stays in the machine font; anything beyond renders from Symbols Nerd
-# Font Mono — an icons-only font, installed by fonts/install-fonts.sh
-# (brew cask font-symbols-only-nerd-font). "SymbolsNFM" is its PostScript
-# name, verified via CoreText. Ghostty needs none of this: it ships a
-# built-in Nerd Font fallback, and build_ghostty.py only emits font-family.
+# life) stays in the machine font; anything beyond renders from JetBrains Mono
+# Nerd Font Mono, installed by fonts/install-fonts.py (brew cask
+# font-jetbrains-mono-nerd-font). "JetBrainsMonoNFM-Regular" is its PostScript
+# name, verified via CoreText. It replaced the icons-only SymbolsNFM on
+# 2026-12-23 because it also has braille. No machine font has braille, so with
+# SymbolsNFM iTerm2 borrowed the dots from a system font at the small fallback
+# size, about half the cell height, and every braille banner (NeXT, Rocinante,
+# the Designers splashes) showed as sparse dots with wide gaps. Here braille and
+# icons are both one cell wide at the machine's cell size, so the dots sit as
+# Ghostty draws them. Ghostty needs none of this: it draws braille itself and
+# ships a built-in Nerd Font fallback; build_ghostty.py only emits font-family.
 # Purists can instead keep icons ASCII inside nvim — see
 # integration/nvim/lua/retro/icons.lua.
-SYMBOLS_FONT = "SymbolsNFM"
+SYMBOLS_FONT = "JetBrainsMonoNFM-Regular"
+SYMBOLS_EM = 0.6      # every glyph in it, braille and icons alike, is 0.6 em wide
+
+
+def symbols_font(size, family):
+    """The non-ASCII font string, sized so one glyph is one machine cell wide,
+    but never above the machine's own point size: its braille is 1.19 em tall,
+    and a square or very wide machine font (C64 Pro Mono) would otherwise get a
+    fallback so large the dots spill out of the cell's height."""
+    cell = size * FONT_CELL_EM.get(family, 0.6)
+    return f"{SYMBOLS_FONT} {max(6, min(size, round(cell / SYMBOLS_EM)))}"
 
 # iTerm2 stores a font as ONE string, "<name> <size>", and its parser takes a
 # bare number inside a family name as the size. "IBM 3270 16" opened WOPR,
@@ -138,9 +154,9 @@ SCROLLBACK_LINES = 50000
 
 
 # Machine-font advance width as a fraction of point size ('M' advance / size,
-# measured via CoreText 2026-07-04). SymbolsNFM glyphs advance exactly 1em —
-# width == point size — so the fallback must be sized to the machine font's
-# CELL width, not its point size, or every icon spans ~2 cells and swallows
+# measured via CoreText 2026-07-04). The fallback font's glyphs advance
+# SYMBOLS_EM, so it must be sized to the machine font's CELL width, not its
+# point size, or every icon spans ~2 cells and swallows
 # the first letter of the filename next to it (Neo-tree budgets icon + one
 # space). C64 Pro Mono is a true square font (1.0): no scaling needed there.
 FONT_CELL_EM = {
@@ -257,8 +273,7 @@ def machine(
         # Ignored by iTerm2 (unknown keys pass through); build_ghostty prefers it.
         "Ghostty Font Family": font,
         "Non Ascii Font": (
-            f"{SYMBOLS_FONT} {max(6, round(size * FONT_CELL_EM.get(font, 0.6)))}"
-            if symbols else fontstr
+            symbols_font(size, font) if symbols else fontstr
         ),
         "Use Non-ASCII Font": symbols,
         "ASCII Anti Aliased": aa,
@@ -1250,9 +1265,7 @@ def apply_local_fonts(path=LOCAL_FONTS):
         # A local face has its own weights; never carry the shipped style over.
         p.pop("Ghostty Font Style", None)
         if p.get("Use Non-ASCII Font"):
-            p["Non Ascii Font"] = (
-                f"{SYMBOLS_FONT} {max(6, round(size * FONT_CELL_EM.get(family, 0.6)))}"
-            )
+            p["Non Ascii Font"] = symbols_font(size, family)
         else:
             p["Non Ascii Font"] = p["Normal Font"]
         applied.append(f"{name} -> {family} {size}")

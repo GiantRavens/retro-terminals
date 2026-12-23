@@ -17,9 +17,9 @@
       "family": "Martian Mono",
       "source": "brew:font-martian-mono"
     },
-    "SymbolsNFM": {
-      "family": "Symbols Nerd Font Mono",
-      "source": "brew:font-symbols-only-nerd-font"
+    "JetBrainsMonoNFM-Regular": {
+      "family": "JetBrainsMono Nerd Font Mono",
+      "source": "brew:font-jetbrains-mono-nerd-font"
     },
     "Glass TTY VT220": {
       "family": "Glass TTY VT220",
@@ -101,13 +101,12 @@
         "MartianMono-*.otf"
       ]
     },
-    "brew:font-symbols-only-nerd-font": {
+    "brew:font-jetbrains-mono-nerd-font": {
       "version": "3.5.1",
-      "url": "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/NerdFontsSymbolsOnly.tar.xz",
-      "sha256": "01172f37db8543edb102e5cb5c64101c9f4686630804d49b419aa07b23a69996",
+      "url": "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz",
+      "sha256": "04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf",
       "files": [
-        "SymbolsNerdFont-Regular.ttf",
-        "SymbolsNerdFontMono-Regular.ttf"
+        "JetBrainsMonoNerdFontMono-Regular.ttf"
       ]
     },
     "url:https://sensi.org/~svo/glasstty/Glass_TTY_VT220.ttf": {

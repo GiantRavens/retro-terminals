@@ -10,6 +10,26 @@ Version numbers follow a common convention. The last number rises for fixes,
 the middle number for new features, and the first number for changes that
 need you to do something by hand when you update.
 
+## Unreleased
+
+### Dot pictures look right in iTerm2
+
+The dot pictures that open many machines, such as NeXT, Rocinante and the four
+Designers machines, now look as fine and even in iTerm2 as they do in Ghostty.
+Before, iTerm2 showed them as small, sparse dots with wide gaps between
+characters, so the Braun and Wright pictures looked broken apart.
+
+The cause was the font. None of the machine fonts contains the braille
+characters these pictures are drawn with, so iTerm2 borrowed them from a
+system font at a small size. Each iTerm2 profile now uses JetBrains Mono Nerd
+Font Mono for every character its own font lacks. It has the braille
+characters and the same file icons as the font it replaces (Symbols Nerd Font
+Mono), and it is sized so each character fills one cell.
+
+`retro update` installs the new font for you. With Homebrew alone, it is
+`brew install --cask font-jetbrains-mono-nerd-font`. Ghostty draws braille by
+itself, so nothing changes there.
+
 ## Version 1.1.0, December 19, 2026
 
 ### A new Designers pack: Braun and Frank Lloyd Wright
